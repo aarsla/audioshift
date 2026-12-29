@@ -23,6 +23,7 @@ const MIN_VOICED_FRAMES: usize = 7; // 210 ms
 const PREROLL_FRAMES: usize = 12; // 360 ms
 /// Whisper works on 30 s windows, so longer phrases are cut at a quiet point.
 const MAX_FRAMES: usize = 800; // 24 s
+pub const MAX_PHRASE_SAMPLES: usize = MAX_FRAMES * FRAME;
 const CUT_SEARCH_FRAMES: usize = 200; // 6 s
 const MIN_THRESHOLD: f32 = 0.0015;
 const PROMPT_CONTEXT_CHARS: usize = 200;
@@ -205,7 +206,23 @@ fn clean_phrase(raw: &str, config: &Config) -> String {
     if is_subtitle_artifact(&text) {
         return String::new();
     }
-    apply_commands(&apply_corrections(&text, &config.corrections))
+    let text = apply_corrections(&text, &config.corrections);
+    match spoken_punctuation(&text) {
+        Some(mark) => mark.to_string(),
+        None => apply_commands(&text),
+    }
+}
+
+/// "Tačka" said on its own is punctuation. Inside a phrase it can be a normal word.
+fn spoken_punctuation(phrase: &str) -> Option<&'static str> {
+    let word = phrase.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
+    match word.as_str() {
+        "tačka" | "točka" | "full stop" | "period" => Some("."),
+        "zarez" | "comma" => Some(","),
+        "upitnik" | "question mark" => Some("?"),
+        "dvotačka" | "dvotočka" | "colon" => Some(":"),
+        _ => None,
+    }
 }
 
 fn apply_corrections(text: &str, corrections: &[(String, String)]) -> String {
@@ -260,10 +277,17 @@ fn join_phrase(before: &str, phrase: &str) -> String {
     if phrase.is_empty() {
         return String::new();
     }
+    let starts_sentence = before.trim_end_matches(' ').chars().last().is_none_or(|c| ".!?\n".contains(c));
+    let phrase = if starts_sentence { capitalize(phrase) } else { phrase.to_string() };
     let no_space = before.is_empty()
         || before.ends_with(char::is_whitespace)
         || phrase.starts_with(|c: char| c.is_whitespace() || ".,!?:;)".contains(c));
-    if no_space { phrase.to_string() } else { format!(" {phrase}") }
+    if no_space { phrase } else { format!(" {phrase}") }
+}
+
+fn capitalize(text: &str) -> String {
+    let mut chars = text.chars();
+    chars.next().map_or(String::new(), |c| c.to_uppercase().chain(chars).collect())
 }
 
 /// Hints for Whisper: the user's own terms, then the end of the text so far.
@@ -359,6 +383,14 @@ impl Segmenter {
     }
 }
 
+/// Splits a finished recording at pauses.
+pub fn split_phrases(samples: &[f32]) -> Vec<Vec<f32>> {
+    let mut segmenter = Segmenter::default();
+    let mut phrases = segmenter.push(samples);
+    phrases.extend(segmenter.finish());
+    phrases
+}
+
 /// Reads the settings and starts dictation.
 pub fn start_from_settings(
     app: &AppHandle,
@@ -432,6 +464,12 @@ mod tests {
     }
 
     #[test]
+    fn spoken_punctuation_must_be_the_whole_phrase() {
+        assert_eq!(spoken_punctuation("Tačka."), Some("."));
+        assert_eq!(spoken_punctuation("bolna tačka"), None);
+    }
+
+    #[test]
     fn corrections_match_whole_words() {
         let c = vec![("amlo dipin".into(), "Amlodipin".into()), ("ekg".into(), "EKG".into())];
         assert_eq!(apply_corrections("Uveden amlo dipin, ekg uredan, ekgovi", &c), "Uveden Amlodipin, EKG uredan, ekgovi");
@@ -440,7 +478,9 @@ mod tests {
     #[test]
     fn joins_phrases_with_single_spaces() {
         assert_eq!(join_phrase("", "Bol"), "Bol");
-        assert_eq!(join_phrase("Bol.", "Nema"), " Nema");
+        assert_eq!(join_phrase("Bol.", "nema"), " Nema");
+        assert_eq!(join_phrase("Bol", "nema"), " nema");
+        assert_eq!(join_phrase("Bol", "."), ".");
         assert_eq!(join_phrase("Bol.\n", "Nema"), "Nema");
         assert_eq!(join_phrase("Bol", "\n"), "\n");
         assert_eq!(join_phrase("Bol", ""), "");

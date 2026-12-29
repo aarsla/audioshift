@@ -40,7 +40,7 @@ export default function DictationCard({
       <SettingRow
         label="Insert text while you speak"
         description="Each phrase appears at the cursor when you pause. Nothing is saved to history."
-        note={'Say "novi red" or "new line", "novi pasus" or "new paragraph" between pauses'}
+        note={'Between pauses, say "novi red" (new line), "novi pasus" (new paragraph), "tačka" (full stop) or "zarez" (comma)'}
       >
         <Switch checked={enabled} onCheckedChange={onEnabledChange} />
       </SettingRow>

@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 pub enum Engine {
     Parakeet,
     Whisper,
+    FastConformer,
 }
 
 pub struct ModelDef {
@@ -32,7 +33,7 @@ pub struct ModelFile {
 pub const DEFAULT_MODEL_ID: &str = "parakeet-tdt-0.6b-v3";
 
 pub static MODELS: &[ModelDef] = &[
-    // Parakeet URLs point at fixed commits so upstream changes cannot alter what users get.
+    // Parakeet and FastConformer URLs point at fixed commits so upstream changes cannot alter what users get.
     // To ship newer files, update the commit and the sizes together.
     ModelDef {
         id: "parakeet-tdt-0.6b-v3",
@@ -56,6 +57,18 @@ pub static MODELS: &[ModelDef] = &[
             ModelFile { url: "https://huggingface.co/Masterx/parakeet-tdt-0.6b-ultra-onnx/resolve/99b09f030a5a6efeaa13cf2cf54592100ce2c3f1/encoder-model.int8.onnx", rename_to: Some("encoder-model.onnx"), bytes: 652_183_214 },
             ModelFile { url: "https://huggingface.co/Masterx/parakeet-tdt-0.6b-ultra-onnx/resolve/99b09f030a5a6efeaa13cf2cf54592100ce2c3f1/decoder_joint-model.int8.onnx", rename_to: Some("decoder_joint-model.onnx"), bytes: 18_202_004 },
             ModelFile { url: "https://huggingface.co/Masterx/parakeet-tdt-0.6b-ultra-onnx/resolve/99b09f030a5a6efeaa13cf2cf54592100ce2c3f1/vocab.txt", rename_to: None, bytes: 93_939 },
+        ],
+    },
+    ModelDef {
+        id: "fastconformer-hr",
+        name: "Croatian/Bosnian Compact",
+        engine: Engine::FastConformer,
+        description: "Croatian only, also works for Bosnian. Fast on older computers, less accurate than Whisper Turbo.",
+        files: &[
+            ModelFile { url: "https://huggingface.co/Sporer/sherpa-onnx-stt-hr-fastconformer-hybrid-large-pc-int8/resolve/0cb38e63da3c8c16adc38a877a01f3bf7e524c89/encoder.int8.onnx", rename_to: None, bytes: 131_113_680 },
+            ModelFile { url: "https://huggingface.co/Sporer/sherpa-onnx-stt-hr-fastconformer-hybrid-large-pc-int8/resolve/0cb38e63da3c8c16adc38a877a01f3bf7e524c89/decoder.int8.onnx", rename_to: None, bytes: 3_464_343 },
+            ModelFile { url: "https://huggingface.co/Sporer/sherpa-onnx-stt-hr-fastconformer-hybrid-large-pc-int8/resolve/0cb38e63da3c8c16adc38a877a01f3bf7e524c89/joiner.int8.onnx", rename_to: None, bytes: 913_590 },
+            ModelFile { url: "https://huggingface.co/Sporer/sherpa-onnx-stt-hr-fastconformer-hybrid-large-pc-int8/resolve/0cb38e63da3c8c16adc38a877a01f3bf7e524c89/tokens.txt", rename_to: None, bytes: 2_043 },
         ],
     },
     ModelDef {

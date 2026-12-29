@@ -21,6 +21,7 @@ No accounts. No subscriptions. No cloud.
   |-------|--------|-----------|------|
   | Parakeet TDT 0.6B v3 | Parakeet | 25 European languages | ~660 MB |
   | Parakeet Ultra 0.6B | Parakeet | 25 European languages | ~670 MB |
+  | Croatian/Bosnian Compact | FastConformer | Croatian, also usable for Bosnian | ~135 MB |
   | Whisper Large v3 Turbo (Q5) | Whisper | 100+ languages | ~574 MB |
   | Whisper Large v3 Turbo (Q8) | Whisper | 100+ languages | ~874 MB |
   | Whisper Medium (Q5) | Whisper | 100+ languages | ~539 MB |
@@ -104,6 +105,10 @@ Put the model files in that folder and rename them as shown. AudioShift only rec
 | `parakeet-ultra-0.6b` (all 3 files) | [encoder-model.int8.onnx](https://huggingface.co/Masterx/parakeet-tdt-0.6b-ultra-onnx/resolve/99b09f030a5a6efeaa13cf2cf54592100ce2c3f1/encoder-model.int8.onnx) (652 MB) | `encoder-model.onnx` |
 | | [decoder_joint-model.int8.onnx](https://huggingface.co/Masterx/parakeet-tdt-0.6b-ultra-onnx/resolve/99b09f030a5a6efeaa13cf2cf54592100ce2c3f1/decoder_joint-model.int8.onnx) (18 MB) | `decoder_joint-model.onnx` |
 | | [vocab.txt](https://huggingface.co/Masterx/parakeet-tdt-0.6b-ultra-onnx/resolve/99b09f030a5a6efeaa13cf2cf54592100ce2c3f1/vocab.txt) | `vocab.txt` |
+| `fastconformer-hr` (all 4 files) | [encoder.int8.onnx](https://huggingface.co/Sporer/sherpa-onnx-stt-hr-fastconformer-hybrid-large-pc-int8/resolve/0cb38e63da3c8c16adc38a877a01f3bf7e524c89/encoder.int8.onnx) (131 MB) | `encoder.int8.onnx` |
+| | [decoder.int8.onnx](https://huggingface.co/Sporer/sherpa-onnx-stt-hr-fastconformer-hybrid-large-pc-int8/resolve/0cb38e63da3c8c16adc38a877a01f3bf7e524c89/decoder.int8.onnx) (3 MB) | `decoder.int8.onnx` |
+| | [joiner.int8.onnx](https://huggingface.co/Sporer/sherpa-onnx-stt-hr-fastconformer-hybrid-large-pc-int8/resolve/0cb38e63da3c8c16adc38a877a01f3bf7e524c89/joiner.int8.onnx) (1 MB) | `joiner.int8.onnx` |
+| | [tokens.txt](https://huggingface.co/Sporer/sherpa-onnx-stt-hr-fastconformer-hybrid-large-pc-int8/resolve/0cb38e63da3c8c16adc38a877a01f3bf7e524c89/tokens.txt) | `tokens.txt` |
 | `whisper-large-v3-turbo-q5_0` | [ggml-large-v3-turbo-q5_0.bin](https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin) (574 MB) | `model.bin` |
 | `whisper-large-v3-turbo-q8_0` | [ggml-large-v3-turbo-q8_0.bin](https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q8_0.bin) (874 MB) | `model.bin` |
 | `whisper-medium-q5_0` | [ggml-medium-q5_0.bin](https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-medium-q5_0.bin) (539 MB) | `model.bin` |
@@ -143,4 +148,4 @@ make run          # Build, reset, and open production .app
 
 MIT
 
-The Parakeet models are downloaded separately and licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) by NVIDIA and [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) by Moondream, converted to ONNX by [istupakov](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx) and [Masterx](https://huggingface.co/Masterx/parakeet-tdt-0.6b-ultra-onnx).
+The Parakeet and FastConformer models are downloaded separately and licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) by NVIDIA and [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) by Moondream, converted to ONNX by [istupakov](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx) and [Masterx](https://huggingface.co/Masterx/parakeet-tdt-0.6b-ultra-onnx). Croatian/Bosnian Compact is [stt_hr_fastconformer_hybrid_large_pc](https://huggingface.co/nvidia/stt_hr_fastconformer_hybrid_large_pc) by NVIDIA, converted by [Sporer](https://huggingface.co/Sporer/sherpa-onnx-stt-hr-fastconformer-hybrid-large-pc-int8).

@@ -6,12 +6,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::Emitter;
 use whisper_rs::{WhisperContext, WhisperContextParameters, FullParams, SamplingStrategy};
 
+use crate::fastconformer::FastConformer;
 use crate::model_registry::{self, Engine, ModelFile};
 
 /// (model_id, model), so we know which Parakeet model is loaded.
 static PARAKEET_MODEL: Mutex<Option<(String, ParakeetTDT)>> = Mutex::new(None);
 /// (model_id, WhisperContext) — we store the id to know which model is loaded.
 static WHISPER_CTX: Mutex<Option<(String, WhisperContext)>> = Mutex::new(None);
+static FASTCONFORMER: Mutex<Option<FastConformer>> = Mutex::new(None);
 static DOWNLOAD_IN_PROGRESS: AtomicBool = AtomicBool::new(false);
 
 pub fn is_downloading() -> bool {
@@ -199,6 +201,10 @@ fn unload_model(model_id: &str) {
     }
     drop(parakeet);
 
+    if model_registry::find_model(model_id).is_some_and(|m| m.engine == Engine::FastConformer) {
+        *FASTCONFORMER.lock() = None;
+    }
+
     let mut whisper = WHISPER_CTX.lock();
     if whisper.as_ref().is_some_and(|(id, _)| id == model_id) {
         *whisper = None;
@@ -247,6 +253,37 @@ fn transcribe_parakeet(samples: Vec<f32>, model_id: &str) -> Result<String> {
         .transcribe_samples(samples, 16000, 1, Some(TimestampMode::Sentences))
         .map_err(|e| anyhow::anyhow!("{}", e))?;
     Ok(result.text)
+}
+
+// --- FastConformer engine ---
+
+fn load_fastconformer(model_id: &str) -> Result<()> {
+    let mut lock = FASTCONFORMER.lock();
+    if lock.is_none() {
+        *lock = Some(FastConformer::load(&model_registry::model_dir(model_id))?);
+        eprintln!("[audioshift] FastConformer model loaded: {}", model_id);
+    }
+    Ok(())
+}
+
+fn transcribe_fastconformer(samples: &[f32], model_id: &str) -> Result<String> {
+    load_fastconformer(model_id)?;
+    let mut lock = FASTCONFORMER.lock();
+    let model = lock.as_mut().context("FastConformer model not loaded")?;
+    // Long recordings are split at pauses, because memory use grows quickly with length.
+    let phrases = if samples.len() > crate::dictation::MAX_PHRASE_SAMPLES {
+        crate::dictation::split_phrases(samples)
+    } else {
+        vec![samples.to_vec()]
+    };
+    let mut parts = Vec::new();
+    for phrase in phrases {
+        let text = model.transcribe(&phrase)?;
+        if !text.is_empty() {
+            parts.push(text);
+        }
+    }
+    Ok(crate::numbers::format_numbers(&parts.join(" ")))
 }
 
 // --- Whisper engine ---
@@ -347,6 +384,7 @@ pub fn preload_model(model_id: &str) -> Result<()> {
     match def.engine {
         Engine::Parakeet => load_parakeet(model_id)?,
         Engine::Whisper => load_whisper(model_id)?,
+        Engine::FastConformer => load_fastconformer(model_id)?,
     }
 
     eprintln!("[audioshift] Model preloaded: {}", model_id);
@@ -364,6 +402,7 @@ pub fn transcribe_phrase(
         .with_context(|| format!("Unknown model: {}", model_id))?;
     match def.engine {
         Engine::Parakeet => transcribe_parakeet(samples, model_id),
+        Engine::FastConformer => transcribe_fastconformer(&samples, model_id),
         Engine::Whisper => {
             // Whisper skips clips shorter than a second.
             samples.resize(samples.len().max(17_600), 0.0);
@@ -392,6 +431,10 @@ pub async fn transcribe_from_samples(
         Engine::Parakeet => {
             let mid = model_id.to_string();
             tokio::task::spawn_blocking(move || transcribe_parakeet(samples, &mid)).await??
+        }
+        Engine::FastConformer => {
+            let mid = model_id.to_string();
+            tokio::task::spawn_blocking(move || transcribe_fastconformer(&samples, &mid)).await??
         }
         Engine::Whisper => {
             let mid = model_id.to_string();

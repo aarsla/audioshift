@@ -36,6 +36,9 @@ futures-util = "0.3"
 dirs = "6"
 num_cpus = "1"
 regex = "1"
+# Same versions as parakeet-rs, which shares one ONNX Runtime with us
+ort = { version = "=2.0.0-rc.11", default-features = false, features = ["std", "ndarray"] }
+rustfft = "6.4"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 parakeet-rs = "0.3"

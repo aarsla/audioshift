@@ -20,7 +20,7 @@ export type UpdateStatus = "idle" | "checking" | "available" | "downloading" | "
 export interface ModelStatusEntry {
   id: string;
   name: string;
-  engine: "parakeet" | "whisper";
+  engine: "parakeet" | "whisper" | "fastconformer";
   description: string;
   sizeLabel: string;
   ready: boolean;
