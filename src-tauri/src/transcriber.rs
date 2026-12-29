@@ -1,7 +1,5 @@
 use anyhow::{Context, Result};
-use parakeet_rs::{ExecutionConfig, ParakeetTDT, TimestampMode, Transcriber};
-#[cfg(windows)]
-use parakeet_rs::ExecutionProvider;
+use parakeet_rs::{ParakeetTDT, TimestampMode, Transcriber};
 use parking_lot::Mutex;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -223,24 +221,6 @@ pub async fn delete_model(model_id: &str) -> Result<()> {
 
 // --- Parakeet engine ---
 
-fn execution_provider_label() -> &'static str {
-    #[cfg(windows)]
-    { "DirectML" }
-    #[cfg(not(windows))]
-    { "CPU" }
-}
-
-fn default_execution_config() -> Option<ExecutionConfig> {
-    #[cfg(windows)]
-    {
-        Some(ExecutionConfig::new().with_execution_provider(ExecutionProvider::DirectML))
-    }
-    #[cfg(not(windows))]
-    {
-        None
-    }
-}
-
 fn load_parakeet(model_id: &str) -> Result<()> {
     let mut lock = PARAKEET_MODEL.lock();
     if lock.as_ref().is_some_and(|(id, _)| id == model_id) {
@@ -250,26 +230,11 @@ fn load_parakeet(model_id: &str) -> Result<()> {
     *lock = None;
 
     let dir = model_registry::model_dir(model_id);
-    let (model, provider) = match default_execution_config() {
-        Some(config) => {
-            let label = execution_provider_label();
-            match ParakeetTDT::from_pretrained(&dir, Some(config)) {
-                Ok(m) => (m, label),
-                Err(e) => {
-                    eprintln!("[audioshift] {} failed: {}, falling back to CPU", label, e);
-                    let m = ParakeetTDT::from_pretrained(&dir, None)
-                        .context("Failed to load Parakeet TDT model")?;
-                    (m, "CPU")
-                }
-            }
-        }
-        None => {
-            let m = ParakeetTDT::from_pretrained(&dir, None)
-                .context("Failed to load Parakeet TDT model")?;
-            (m, "CPU")
-        }
-    };
-    eprintln!("[audioshift] {} loaded with {} execution provider", model_id, provider);
+    // CPU on every platform. On Windows, DirectML ran these INT8 models 6x slower
+    // than the CPU and failed on the current Parakeet v3 export.
+    let model = ParakeetTDT::from_pretrained(&dir, None)
+        .context("Failed to load Parakeet TDT model")?;
+    eprintln!("[audioshift] Parakeet model loaded: {}", model_id);
     *lock = Some((model_id.to_string(), model));
     Ok(())
 }

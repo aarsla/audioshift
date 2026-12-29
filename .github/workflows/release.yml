@@ -24,8 +24,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@stable
+      # Keep in sync with rust-toolchain.toml
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@1.93.0
         with:
           targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin' || '' }}
 

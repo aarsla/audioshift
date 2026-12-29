@@ -52,7 +52,7 @@ whisper-rs = "0.15"
 arboard = "3"
 
 [target.'cfg(windows)'.dependencies]
-parakeet-rs = { version = "0.3", features = ["directml"] }
+parakeet-rs = "0.3"
 whisper-rs = "0.15"
 windows = { version = "0.59", features = ["Win32_UI_Input_KeyboardAndMouse", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm", "Win32_UI_WindowsAndMessaging"] }
 arboard = "3"

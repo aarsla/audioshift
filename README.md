@@ -114,7 +114,7 @@ Open AudioShift and select that model during setup.
 
 ### Prerequisites
 
-- [Rust](https://rustup.rs/) (latest stable)
+- [Rust](https://rustup.rs/) (rustup installs the version pinned in `rust-toolchain.toml`)
 - [Node.js](https://nodejs.org/) 18+
 - [pnpm](https://pnpm.io/)
 

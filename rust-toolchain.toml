@@ -1,0 +1,5 @@
+# ort-sys 2.0.0-rc.11 fails to build on Windows with the build directory layout
+# of newer Cargo versions (seen with 1.101). Recheck when upgrading parakeet-rs.
+[toolchain]
+channel = "1.93.0"
+profile = "minimal"
