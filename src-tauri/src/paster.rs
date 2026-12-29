@@ -38,6 +38,11 @@ static PRIVATE_TEXT: parking_lot::Mutex<Option<String>> = parking_lot::Mutex::ne
 
 /// Paste text while keeping it out of clipboard history, cloud sync and clipboard managers.
 pub fn paste_private(text: &str) -> Result<()> {
+    // macOS drops the keystroke without an error when the permission is missing.
+    anyhow::ensure!(
+        crate::commands::check_paste_permission() == "granted",
+        "AudioShift is not allowed to insert text"
+    );
     wait_for_modifier_release();
     copy_private(text)?;
     *PRIVATE_TEXT.lock() = Some(text.to_string());

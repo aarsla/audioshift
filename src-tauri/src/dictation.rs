@@ -1,5 +1,5 @@
 //! Continuous dictation: records until stopped, and inserts each phrase at the
-//! cursor when the speaker pauses. Nothing is written to the history or to disk.
+//! cursor when the speaker pauses. Nothing is written to disk unless saving to history is on.
 
 use anyhow::{Context, Result};
 use parking_lot::Mutex;
@@ -11,12 +11,14 @@ use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::state::AppState;
-use crate::{frontmost, paster, recorder, transcriber};
+use crate::{frontmost, history, paster, recorder, transcriber};
 
 const SAMPLE_RATE: usize = 16000;
 const FRAME: usize = SAMPLE_RATE * 30 / 1000;
 /// A pause this long ends a phrase.
-const PAUSE_FRAMES: usize = 30; // 900 ms
+const PAUSE_FRAMES: usize = 20; // 600 ms
+/// Whisper needs longer phrases to be accurate, so it waits for a longer pause.
+const WHISPER_PAUSE_FRAMES: usize = 30; // 900 ms
 /// Shorter sounds (clicks, coughs) are ignored.
 const MIN_VOICED_FRAMES: usize = 7; // 210 ms
 /// Audio kept from before speech was detected, so first consonants survive.
@@ -25,7 +27,8 @@ const PREROLL_FRAMES: usize = 12; // 360 ms
 const MAX_FRAMES: usize = 800; // 24 s
 pub const MAX_PHRASE_SAMPLES: usize = MAX_FRAMES * FRAME;
 const CUT_SEARCH_FRAMES: usize = 200; // 6 s
-const MIN_THRESHOLD: f32 = 0.0015;
+/// Low enough for speech from a quiet microphone. In a louder room the noise level decides.
+const MIN_THRESHOLD: f32 = 0.0005;
 const PROMPT_CONTEXT_CHARS: usize = 200;
 
 pub struct Config {
@@ -35,6 +38,7 @@ pub struct Config {
     pub corrections: Vec<(String, String)>,
     pub filler_words: Vec<String>,
     pub auto_paste: bool,
+    pub save_history: bool,
 }
 
 struct Session {
@@ -58,17 +62,24 @@ pub fn start(app: &AppHandle, device: Option<&str>, config: Config) -> Result<()
         anyhow::bail!("Select a transcription language to use continuous dictation with Whisper");
     }
 
+    if config.auto_paste && crate::commands::check_paste_permission() != "granted" {
+        crate::commands::request_paste_permission();
+        anyhow::bail!("Allow AudioShift under Accessibility in System Settings, then start again");
+    }
+
     // Remember the document before anything of ours is on screen.
     let target = frontmost::focus_target();
+    let source = frontmost::get_frontmost_app();
     recorder::start_recording(app, &app.state::<AppState>(), device)?;
 
     let stop = std::sync::Arc::new(AtomicBool::new(false));
     let (tx, rx) = mpsc::channel::<Vec<f32>>();
 
+    let pause_frames = if is_whisper { WHISPER_PAUSE_FRAMES } else { PAUSE_FRAMES };
     let (capture_app, capture_stop) = (app.clone(), stop.clone());
     thread::spawn(move || {
         let state = capture_app.state::<AppState>();
-        let mut segmenter = Segmenter::default();
+        let mut segmenter = Segmenter::new(pause_frames);
         loop {
             // Read the flag first so audio recorded before the stop is still drained.
             let stopping = capture_stop.load(Ordering::SeqCst);
@@ -90,7 +101,7 @@ pub fn start(app: &AppHandle, device: Option<&str>, config: Config) -> Result<()
     });
 
     let worker_app = app.clone();
-    let worker = thread::spawn(move || run_worker(worker_app, rx, config, target));
+    let worker = thread::spawn(move || run_worker(worker_app, rx, config, target, source));
     *session = Some(Session { stop, worker });
     emit_state(app, true, false, None);
     Ok(())
@@ -112,15 +123,28 @@ fn emit_state(app: &AppHandle, active: bool, held: bool, error: Option<&str>) {
     );
 }
 
-fn run_worker(app: AppHandle, rx: mpsc::Receiver<Vec<f32>>, config: Config, target: Option<isize>) {
+fn run_worker(
+    app: AppHandle,
+    rx: mpsc::Receiver<Vec<f32>>,
+    config: Config,
+    target: Option<isize>,
+    (app_name, window_title): (Option<String>, Option<String>),
+) {
     let mut written = String::new();
     let mut pending = String::new();
     let mut error: Option<String> = None;
     let mut was_held = false;
+    // Filled only when saving to history.
+    let mut spoken: Vec<f32> = Vec::new();
+    let mut processing = Duration::ZERO;
 
     loop {
         match rx.recv_timeout(Duration::from_millis(250)) {
             Ok(samples) => {
+                if config.save_history {
+                    spoken.extend_from_slice(&samples);
+                }
+                let started = std::time::Instant::now();
                 let prompt = build_prompt(&config.corrections, &written, &pending);
                 match transcriber::transcribe_phrase(
                     samples,
@@ -141,6 +165,7 @@ fn run_worker(app: AppHandle, rx: mpsc::Receiver<Vec<f32>>, config: Config, targ
                         emit_state(&app, true, was_held, error.as_deref());
                     }
                 }
+                processing += started.elapsed();
             }
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
@@ -156,6 +181,22 @@ fn run_worker(app: AppHandle, rx: mpsc::Receiver<Vec<f32>>, config: Config, targ
     if config.auto_paste {
         insert_pending(&mut pending, &mut written, target, &mut error);
         paster::clear_private();
+    }
+    let full_text = format!("{written}{pending}").trim().to_string();
+    if config.save_history && !full_text.is_empty() {
+        let info = history::RecordingInfo {
+            duration_ms: (spoken.len() * 1000 / SAMPLE_RATE) as u64,
+            samples: spoken,
+            text: full_text,
+            app_name,
+            window_title,
+            processing_time_ms: processing.as_millis() as u64,
+            model_id: config.model_id.clone(),
+            language: config.language.clone(),
+            translate: false,
+        };
+        let app = app.clone();
+        thread::spawn(move || history::add_entry(&app, info));
     }
     // Not inserted, because another window was active or auto-paste is off.
     if !pending.is_empty() {
@@ -313,15 +354,14 @@ struct Segmenter {
     noise: f32,
     voiced: usize,
     silent_run: usize,
-}
-
-impl Default for Segmenter {
-    fn default() -> Self {
-        Self { rest: Vec::new(), frames: Vec::new(), noise: 0.002, voiced: 0, silent_run: 0 }
-    }
+    pause_frames: usize,
 }
 
 impl Segmenter {
+    fn new(pause_frames: usize) -> Self {
+        Self { rest: Vec::new(), frames: Vec::new(), noise: 0.002, voiced: 0, silent_run: 0, pause_frames }
+    }
+
     fn push(&mut self, samples: &[f32]) -> Vec<Vec<f32>> {
         self.rest.extend_from_slice(samples);
         let whole = self.rest.len() / FRAME * FRAME;
@@ -350,14 +390,14 @@ impl Segmenter {
 
         if self.voiced < MIN_VOICED_FRAMES {
             // Nothing worth sending yet. Keep only the lead-in once a sound has died down.
-            if self.silent_run >= PAUSE_FRAMES || self.voiced == 0 {
+            if self.silent_run >= self.pause_frames || self.voiced == 0 {
                 self.voiced = 0;
                 let excess = self.frames.len().saturating_sub(PREROLL_FRAMES);
                 self.frames.drain(..excess);
             }
             return None;
         }
-        if self.silent_run >= PAUSE_FRAMES {
+        if self.silent_run >= self.pause_frames {
             return Some(self.take(self.frames.len()));
         }
         if self.frames.len() >= MAX_FRAMES {
@@ -385,7 +425,7 @@ impl Segmenter {
 
 /// Splits a finished recording at pauses.
 pub fn split_phrases(samples: &[f32]) -> Vec<Vec<f32>> {
-    let mut segmenter = Segmenter::default();
+    let mut segmenter = Segmenter::new(PAUSE_FRAMES);
     let mut phrases = segmenter.push(samples);
     phrases.extend(segmenter.finish());
     phrases
@@ -413,7 +453,9 @@ pub fn start_from_settings(
         Vec::new()
     };
     let auto_paste = text("pasteMode").as_deref() != Some("clipboard");
-    start(app, device, Config { model_id, language, corrections, filler_words, auto_paste })
+    let flag = |key: &str, default: bool| store.get(key).and_then(|v| v.as_bool()).unwrap_or(default);
+    let save_history = flag("dictationSaveHistory", false) && flag("saveHistory", true);
+    start(app, device, Config { model_id, language, corrections, filler_words, auto_paste, save_history })
 }
 
 #[cfg(test)]
@@ -426,7 +468,7 @@ mod tests {
 
     fn split(parts: &[(usize, f32)]) -> Vec<usize> {
         let audio: Vec<f32> = parts.iter().flat_map(|&(ms, amp)| tone(ms, amp)).collect();
-        let mut s = Segmenter::default();
+        let mut s = Segmenter::new(PAUSE_FRAMES);
         // Uneven chunks, as an audio callback would deliver them.
         let mut out: Vec<Vec<f32>> = audio.chunks(777).flat_map(|c| s.push(c)).collect();
         out.extend(s.finish());
@@ -437,6 +479,14 @@ mod tests {
     fn splits_at_long_pauses_only() {
         let q = 0.0005;
         assert_eq!(split(&[(1000, q), (2000, 0.1), (400, q), (1000, 0.1), (1500, q), (1000, 0.1), (300, q)]).len(), 2);
+    }
+
+    #[test]
+    fn keeps_speech_from_a_quiet_microphone() {
+        let q = 0.0001;
+        let parts = split(&[(1000, q), (2000, 0.0015), (1000, q)]);
+        assert_eq!(parts.len(), 1);
+        assert!(parts[0] >= 2000, "{parts:?}");
     }
 
     #[test]

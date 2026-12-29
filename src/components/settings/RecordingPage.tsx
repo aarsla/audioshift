@@ -16,6 +16,12 @@ interface Props {
   continuousDictation: boolean;
   corrections: [string, string][];
   needsLanguage: boolean;
+  usesWhisper: boolean;
+  compact: "ready" | "missing" | null;
+  onUseCompact: () => void;
+  dictationSaveHistory: boolean;
+  historyDisabled: boolean;
+  onDictationSaveHistoryChange: (enabled: boolean) => void;
   onContinuousDictationChange: (enabled: boolean) => void;
   onCorrectionsChange: (corrections: [string, string][]) => void;
 }
@@ -23,7 +29,8 @@ interface Props {
 export default function RecordingPage({
   hotkey, devices, selectedDevice, testingMic, monitorLevel,
   onHotkeyChange, onDeviceChange, onTestingMicChange,
-  continuousDictation, corrections, needsLanguage,
+  continuousDictation, corrections, needsLanguage, usesWhisper, compact, onUseCompact,
+  dictationSaveHistory, historyDisabled, onDictationSaveHistoryChange,
   onContinuousDictationChange, onCorrectionsChange,
 }: Props) {
   return (
@@ -43,6 +50,12 @@ export default function RecordingPage({
         enabled={continuousDictation}
         corrections={corrections}
         needsLanguage={needsLanguage}
+        usesWhisper={usesWhisper}
+        compact={compact}
+        onUseCompact={onUseCompact}
+        saveHistory={dictationSaveHistory}
+        historyDisabled={historyDisabled}
+        onSaveHistoryChange={onDictationSaveHistoryChange}
         onEnabledChange={onContinuousDictationChange}
         onCorrectionsChange={onCorrectionsChange}
       />

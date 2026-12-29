@@ -33,6 +33,7 @@ export default function Settings() {
   const [hotkey, setHotkey] = useState<string>("");
   const [pasteMode, setPasteMode] = useState<"auto" | "clipboard">("auto");
   const [continuousDictation, setContinuousDictation] = useState(false);
+  const [dictationSaveHistory, setDictationSaveHistory] = useState(false);
   const [corrections, setCorrections] = useState<[string, string][]>([]);
   const [micPermission, setMicPermission] = useState<PermissionStatus>("checking");
   const [a11yPermission, setA11yPermission] = useState<PermissionStatus>("checking");
@@ -329,6 +330,7 @@ invoke<ModelStatusEntry[]>("get_all_models_status").then(setModels);
       if (savedTranslate !== null && savedTranslate !== undefined) setTranslateToEnglish(savedTranslate);
 
       setContinuousDictation((await store.get<boolean>("continuousDictation")) ?? false);
+      setDictationSaveHistory((await store.get<boolean>("dictationSaveHistory")) ?? false);
       setCorrections((await store.get<[string, string][]>("dictationCorrections")) ?? []);
       const savedSaveHistory = await store.get<boolean>("saveHistory");
       if (savedSaveHistory !== null && savedSaveHistory !== undefined) {
@@ -504,6 +506,18 @@ invoke<ModelStatusEntry[]>("get_all_models_status").then(setModels);
     } catch (e) {
       console.error("Failed to save continuous dictation:", e);
       setContinuousDictation(prev);
+    }
+  };
+
+  const handleDictationSaveHistoryChange = async (enabled: boolean) => {
+    const prev = dictationSaveHistory;
+    setDictationSaveHistory(enabled);
+    try {
+      const store = await load("settings.json");
+      await store.set("dictationSaveHistory", enabled);
+    } catch (e) {
+      console.error("Failed to save dictation history setting:", e);
+      setDictationSaveHistory(prev);
     }
   };
 
@@ -702,7 +716,11 @@ invoke<ModelStatusEntry[]>("get_all_models_status").then(setModels);
             onOpenSettings={openPrivacySettings}
           />
         );
-      case "recording":
+      case "recording": {
+        const usesWhisper = models.find((m) => m.id === liveModel)?.engine === "whisper";
+        const compactModel = ["auto", "hr", "bs"].includes(transcriptionLanguage)
+          ? models.find((m) => m.id === "fastconformer-hr")
+          : undefined;
         return (
           <RecordingPage
             hotkey={hotkey}
@@ -715,13 +733,21 @@ invoke<ModelStatusEntry[]>("get_all_models_status").then(setModels);
             onTestingMicChange={setTestingMic}
             continuousDictation={continuousDictation}
             corrections={corrections}
-            needsLanguage={
-              models.find((m) => m.id === liveModel)?.engine === "whisper" && transcriptionLanguage === "auto"
-            }
+            needsLanguage={usesWhisper && transcriptionLanguage === "auto"}
+            usesWhisper={usesWhisper}
+            compact={compactModel ? (compactModel.ready ? "ready" : "missing") : null}
+            onUseCompact={() => {
+              if (compactModel?.ready) handleLiveModelChange(compactModel.id);
+              else setActiveSection("model");
+            }}
+            dictationSaveHistory={dictationSaveHistory}
+            historyDisabled={!saveHistory}
+            onDictationSaveHistoryChange={handleDictationSaveHistoryChange}
             onContinuousDictationChange={handleContinuousDictationChange}
             onCorrectionsChange={handleCorrectionsChange}
           />
         );
+      }
       case "output":
         return (
           <OutputPage
