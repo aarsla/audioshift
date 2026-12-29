@@ -30,6 +30,118 @@ pub fn copy_to_clipboard(text: &str) -> Result<()> {
 /// Copy text to clipboard and simulate paste keystroke.
 pub fn paste_text(text: &str) -> Result<()> {
     copy_to_clipboard(text)?;
+    send_paste_keystroke()
+}
+
+/// Last text put on the clipboard by `paste_private`.
+static PRIVATE_TEXT: parking_lot::Mutex<Option<String>> = parking_lot::Mutex::new(None);
+
+/// Paste text while keeping it out of clipboard history, cloud sync and clipboard managers.
+pub fn paste_private(text: &str) -> Result<()> {
+    wait_for_modifier_release();
+    copy_private(text)?;
+    *PRIVATE_TEXT.lock() = Some(text.to_string());
+    send_paste_keystroke()
+}
+
+/// Empty the clipboard if it still holds text from `paste_private`.
+pub fn clear_private() {
+    let Some(text) = PRIVATE_TEXT.lock().take() else {
+        return;
+    };
+    // Give the target app time to read the last paste.
+    std::thread::sleep(std::time::Duration::from_millis(500));
+
+    #[cfg(target_os = "macos")]
+    {
+        extern "C" {
+            fn clear_pasteboard_if_equal(s: *const std::os::raw::c_char);
+        }
+        if let Ok(c_str) = std::ffi::CString::new(text) {
+            unsafe { clear_pasteboard_if_equal(c_str.as_ptr()) };
+        }
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    if let Ok(mut clipboard) = arboard::Clipboard::new() {
+        let same = clipboard
+            .get_text()
+            .is_ok_and(|t| t.replace("\r\n", "\n") == text.replace("\r\n", "\n"));
+        if same {
+            let _ = clipboard.clear();
+        }
+    }
+}
+
+fn copy_private(text: &str) -> Result<()> {
+    #[cfg(target_os = "macos")]
+    {
+        extern "C" {
+            fn copy_string_to_pasteboard_private(s: *const std::os::raw::c_char) -> bool;
+        }
+        let c_str = std::ffi::CString::new(text)?;
+        let ok = unsafe { copy_string_to_pasteboard_private(c_str.as_ptr()) };
+        anyhow::ensure!(ok, "Failed to copy to clipboard");
+        Ok(())
+    }
+
+    #[cfg(windows)]
+    {
+        use arboard::SetExtWindows;
+        arboard::Clipboard::new()?
+            .set()
+            .exclude_from_monitoring()
+            .exclude_from_cloud()
+            .exclude_from_history()
+            .text(text.replace('\n', "\r\n"))?;
+        Ok(())
+    }
+
+    #[cfg(not(any(target_os = "macos", windows)))]
+    {
+        copy_to_clipboard(text)
+    }
+}
+
+/// A held Shift or Alt (for example from the recording shortcut) would turn paste
+/// into a different command, so wait briefly for the keys to come up.
+fn wait_for_modifier_release() {
+    for _ in 0..40 {
+        if !modifier_pressed() {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+}
+
+fn modifier_pressed() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        extern "C" {
+            fn CGEventSourceKeyState(state_id: i32, key: u16) -> bool;
+        }
+        // Command, Shift, Option and Control, left and right
+        [0x37, 0x36, 0x38, 0x3C, 0x3A, 0x3D, 0x3B, 0x3E]
+            .iter()
+            .any(|&key| unsafe { CGEventSourceKeyState(0, key) })
+    }
+
+    #[cfg(windows)]
+    {
+        use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
+        // Shift, Ctrl, Alt, left and right Windows key
+        [0x10, 0x11, 0x12, 0x5B, 0x5C]
+            .iter()
+            .any(|&key| unsafe { GetAsyncKeyState(key) } < 0)
+    }
+
+    #[cfg(not(any(target_os = "macos", windows)))]
+    {
+        false
+    }
+}
+
+fn send_paste_keystroke() -> Result<()> {
 
     #[cfg(target_os = "macos")]
     {

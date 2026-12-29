@@ -7,6 +7,7 @@ mod frontmost;
 mod history;
 mod hotkey;
 mod login_item;
+mod dictation;
 mod model_registry;
 mod paster;
 mod plugins;

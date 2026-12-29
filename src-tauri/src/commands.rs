@@ -1,4 +1,4 @@
-use crate::{escape_monitor, frontmost, history, model_registry, paster, recorder, state, transcriber};
+use crate::{dictation, escape_monitor, frontmost, history, model_registry, paster, recorder, state, transcriber};
 use crate::state::AppState;
 use tauri::{Emitter, Manager};
 use tauri_plugin_store::StoreExt;
@@ -24,7 +24,7 @@ impl Drop for StatusReset<'_> {
     }
 }
 
-fn remove_filler_words(text: &str, fillers: &[String]) -> String {
+pub fn remove_filler_words(text: &str, fillers: &[String]) -> String {
     if fillers.is_empty() {
         return text.to_string();
     }
@@ -94,12 +94,28 @@ pub async fn start_recording(
     app: tauri::AppHandle,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), String> {
-    let device_name = app
-        .store("settings.json")
-        .ok()
+    let store = app.store("settings.json").ok();
+    let device_name = store
+        .as_ref()
         .and_then(|s| s.get("inputDevice"))
         .and_then(|v| v.as_str().map(String::from))
         .filter(|name| name != "default");
+
+    if let Some(store) = &store {
+        let continuous = store.get("continuousDictation").and_then(|v| v.as_bool()).unwrap_or(false);
+        let model_id = get_live_model(app.clone());
+        // Without a model, use the normal flow, which downloads it.
+        if continuous && model_registry::model_ready(&model_id) {
+            // No Escape monitor: Escape is a normal key in the document being written.
+            let result = dictation::start_from_settings(&app, store, device_name.as_deref(), model_id)
+                .map_err(|e| format!("{:#}", e));
+            if let Err(message) = &result {
+                let _ = app.emit("dictation-error", message);
+            }
+            return result;
+        }
+    }
+
     recorder::start_recording(&app, &state, device_name.as_deref()).map_err(|e| e.to_string())?;
     escape_monitor::start(&app);
     Ok(())
@@ -111,6 +127,16 @@ pub async fn stop_recording(
     state: tauri::State<'_, AppState>,
     auto_paste: bool,
 ) -> Result<String, String> {
+    if dictation::is_active() {
+        set_status_and_emit(&app, &state, state::Status::Transcribing);
+        let _reset_status = StatusReset { app: &app, app_state: &state };
+        tokio::task::spawn_blocking(dictation::stop)
+            .await
+            .map_err(|e| e.to_string())?
+            .map_err(|e| e.to_string())?;
+        return Ok(String::new());
+    }
+
     // Capture frontmost app before any processing
     let (app_name, window_title) = frontmost::get_frontmost_app();
 

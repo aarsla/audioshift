@@ -290,6 +290,7 @@ fn transcribe_whisper(
     model_id: String,
     language: Option<String>,
     translate: bool,
+    prompt: Option<&str>,
 ) -> Result<String> {
     load_whisper(&model_id)?;
 
@@ -303,6 +304,10 @@ fn transcribe_whisper(
     params.set_n_threads(num_cpus::get().min(8) as i32);
     params.set_language(language.as_deref());
     params.set_translate(translate);
+    if let Some(prompt) = prompt {
+        // whisper-rs panics on NUL bytes
+        params.set_initial_prompt(&prompt.replace('\0', ""));
+    }
     params.set_print_progress(false);
     params.set_print_realtime(false);
     params.set_print_timestamps(false);
@@ -348,6 +353,25 @@ pub fn preload_model(model_id: &str) -> Result<()> {
     Ok(())
 }
 
+/// Transcribes one phrase of continuous dictation. Blocks the calling thread.
+pub fn transcribe_phrase(
+    mut samples: Vec<f32>,
+    model_id: &str,
+    language: Option<String>,
+    prompt: &str,
+) -> Result<String> {
+    let def = model_registry::find_model(model_id)
+        .with_context(|| format!("Unknown model: {}", model_id))?;
+    match def.engine {
+        Engine::Parakeet => transcribe_parakeet(samples, model_id),
+        Engine::Whisper => {
+            // Whisper skips clips shorter than a second.
+            samples.resize(samples.len().max(17_600), 0.0);
+            transcribe_whisper(samples, model_id.to_string(), language, false, Some(prompt))
+        }
+    }
+}
+
 // --- Public transcribe entry point ---
 
 pub async fn transcribe_from_samples(
@@ -371,7 +395,7 @@ pub async fn transcribe_from_samples(
         }
         Engine::Whisper => {
             let mid = model_id.to_string();
-            tokio::task::spawn_blocking(move || transcribe_whisper(samples, mid, language, translate)).await??
+            tokio::task::spawn_blocking(move || transcribe_whisper(samples, mid, language, translate, None)).await??
         }
     };
 

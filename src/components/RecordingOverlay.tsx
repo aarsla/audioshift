@@ -164,6 +164,13 @@ function truncateMiddle(text: string, maxChars: number): string {
   return trimmed.slice(0, startLen).trimEnd() + ellipsis + trimmed.slice(-endLen).trimStart();
 }
 
+interface DictationState {
+  active: boolean;
+  /** Text is waiting because another window is active. */
+  held: boolean;
+  error: string | null;
+}
+
 interface Props {
   status: string;
   /** Why the last recording produced no text. */
@@ -188,6 +195,24 @@ export default function RecordingOverlay({ status, error, onErrorDismiss }: Prop
     const stored = parseInt(localStorage.getItem("overlayDismissDelay") || "");
     return [-1, 0, 3, 5].includes(stored) ? stored : 3;
   });
+  const [dictation, setDictation] = useState<DictationState>({ active: false, held: false, error: null });
+  const [notice, setNotice] = useState<string | null>(null);
+  const message = error ?? notice;
+
+  useEffect(() => {
+    const u1 = listen<DictationState>("dictation-changed", (event) => {
+      setDictation(event.payload);
+      // An error from the last phrases would vanish with the overlay, so keep it up.
+      if (!event.payload.active && event.payload.error) setNotice(event.payload.error);
+    });
+    const u2 = listen<string>("dictation-error", (event) => setNotice(event.payload));
+    return () => { u1.then((fn) => fn()); u2.then((fn) => fn()); };
+  }, []);
+
+  useEffect(() => {
+    if (status === "recording") setNotice(null);
+  }, [status]);
+
   // Sync settings cross-window via tauri store onKeyChange
   useEffect(() => {
     let cleanups: (() => void)[] = [];
@@ -321,17 +346,18 @@ export default function RecordingOverlay({ status, error, onErrorDismiss }: Prop
 
   // Declared after the status effect, which hides the window when recording ends.
   useEffect(() => {
-    if (!error || status !== "idle") return;
+    if (!message || status !== "idle") return;
     const win = getCurrentWebviewWindow();
     const { w, h, nativeRadius } = THEME_CONFIGS.default;
     const setup = IS_MAC ? invoke("set_overlay_corner_radius", { radius: nativeRadius }) : Promise.resolve();
     setup.then(() => positionOverlay(win, w, h)).then(() => win.show());
     const timer = setTimeout(() => {
       win.hide();
+      setNotice(null);
       onErrorDismiss();
     }, 6000);
     return () => clearTimeout(timer);
-  }, [error, status]);
+  }, [message, status]);
 
   const formatTime = (s: number) => {
     const m = Math.floor(s / 60);
@@ -339,16 +365,25 @@ export default function RecordingOverlay({ status, error, onErrorDismiss }: Prop
     return `${m}:${sec.toString().padStart(2, "0")}`;
   };
 
-  if (error && status === "idle") {
+  if (message && status === "idle") {
     return (
       <div
         className="flex items-center justify-center h-full px-4 select-none bg-background/90 rounded-3xl"
         data-tauri-drag-region
       >
-        <p className="text-xs leading-relaxed text-center line-clamp-3 text-destructive">{error}</p>
+        <p className="text-xs leading-relaxed text-center line-clamp-3 text-destructive">{message}</p>
       </div>
     );
   }
+
+  const dotClass = dictation.held || dictation.error ? "bg-amber-500" : "bg-red-500";
+  const hint = !dictation.active
+    ? `${shortcutToDisplay(hotkey)} to finish · Esc to cancel`
+    : dictation.error
+      ? dictation.error
+      : dictation.held
+        ? "Return to your document to insert"
+        : `${shortcutToDisplay(hotkey)} to finish`;
 
   if (transcribedText && (theme === "default" || theme === "glass") && status === "idle") {
     const isGlass = theme === "glass";
@@ -408,7 +443,7 @@ export default function RecordingOverlay({ status, error, onErrorDismiss }: Prop
         className={`flex items-center justify-center gap-2 h-full px-4 select-none ${config.containerClass}`}
         data-tauri-drag-region
       >
-        <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+        <span className={`w-2 h-2 rounded-full ${dotClass} animate-pulse`} />
         <span className="text-foreground font-mono text-xs">{formatTime(seconds)}</span>
       </div>
     );
@@ -422,14 +457,14 @@ export default function RecordingOverlay({ status, error, onErrorDismiss }: Prop
         data-tauri-drag-region
       >
         <div className="flex items-center gap-2 shrink-0">
-          <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+          <span className={`w-2 h-2 rounded-full ${dotClass} animate-pulse`} />
           <span className="text-foreground font-mono text-xs">{formatTime(seconds)}</span>
         </div>
         <div className="flex-1 min-w-0 h-5 flex items-center">
           <Waveform amplitudes={amplitudes} barColor={waveformColor} />
         </div>
         <span className="text-muted-foreground text-[10px] shrink-0">
-          {shortcutToDisplay(hotkey)} to finish · Esc to cancel
+          {hint}
         </span>
       </div>
     );
@@ -447,11 +482,11 @@ export default function RecordingOverlay({ status, error, onErrorDismiss }: Prop
       </div>
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+          <span className={`w-2 h-2 rounded-full ${dotClass} animate-pulse`} />
           <span className="text-foreground font-mono">{formatTime(seconds)}</span>
         </div>
         <span className="text-[11px]">
-          {shortcutToDisplay(hotkey)} to finish · Esc to cancel
+          {hint}
         </span>
       </div>
     </div>

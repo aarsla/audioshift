@@ -1,6 +1,7 @@
 import { Keyboard, Mic } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import LevelMeter from "@/components/LevelMeter";
+import DictationCard from "./DictationCard";
 import { SectionCard, SettingRow, HotkeyRecorder } from "./shared";
 
 interface Props {
@@ -12,11 +13,18 @@ interface Props {
   onHotkeyChange: (shortcut: string) => void;
   onDeviceChange: (device: string) => void;
   onTestingMicChange: (testing: boolean) => void;
+  continuousDictation: boolean;
+  corrections: [string, string][];
+  needsLanguage: boolean;
+  onContinuousDictationChange: (enabled: boolean) => void;
+  onCorrectionsChange: (corrections: [string, string][]) => void;
 }
 
 export default function RecordingPage({
   hotkey, devices, selectedDevice, testingMic, monitorLevel,
   onHotkeyChange, onDeviceChange, onTestingMicChange,
+  continuousDictation, corrections, needsLanguage,
+  onContinuousDictationChange, onCorrectionsChange,
 }: Props) {
   return (
     <div className="space-y-4">
@@ -30,6 +38,14 @@ export default function RecordingPage({
           )}
         </SettingRow>
       </SectionCard>
+
+      <DictationCard
+        enabled={continuousDictation}
+        corrections={corrections}
+        needsLanguage={needsLanguage}
+        onEnabledChange={onContinuousDictationChange}
+        onCorrectionsChange={onCorrectionsChange}
+      />
 
       <SectionCard title="Input" icon={<Mic size={14} />}>
         <SettingRow

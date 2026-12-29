@@ -183,6 +183,11 @@ fn pause_and_drop_stream(stream: Option<SendStream>) {
     }
 }
 
+/// Releases the microphone but leaves the recorded audio in the buffer.
+pub fn close_stream() {
+    pause_and_drop_stream(ACTIVE_STREAM.lock().take());
+}
+
 pub fn stop_recording(state: &AppState) -> Result<Vec<f32>> {
     pause_and_drop_stream(ACTIVE_STREAM.lock().take());
 

@@ -32,6 +32,8 @@ export default function Settings() {
   const [selectedDevice, setSelectedDevice] = useState<string>("");
   const [hotkey, setHotkey] = useState<string>("");
   const [pasteMode, setPasteMode] = useState<"auto" | "clipboard">("auto");
+  const [continuousDictation, setContinuousDictation] = useState(false);
+  const [corrections, setCorrections] = useState<[string, string][]>([]);
   const [micPermission, setMicPermission] = useState<PermissionStatus>("checking");
   const [a11yPermission, setA11yPermission] = useState<PermissionStatus>("checking");
   const [autostart, setAutostart] = useState(false);
@@ -326,6 +328,8 @@ invoke<ModelStatusEntry[]>("get_all_models_status").then(setModels);
       const savedTranslate = await store.get<boolean>("translateToEnglish");
       if (savedTranslate !== null && savedTranslate !== undefined) setTranslateToEnglish(savedTranslate);
 
+      setContinuousDictation((await store.get<boolean>("continuousDictation")) ?? false);
+      setCorrections((await store.get<[string, string][]>("dictationCorrections")) ?? []);
       const savedSaveHistory = await store.get<boolean>("saveHistory");
       if (savedSaveHistory !== null && savedSaveHistory !== undefined) {
         setSaveHistory(savedSaveHistory);
@@ -488,6 +492,30 @@ invoke<ModelStatusEntry[]>("get_all_models_status").then(setModels);
       await store.set("pasteMode", mode);
     } catch (e) {
       console.error("Failed to save paste mode:", e);
+    }
+  };
+
+  const handleContinuousDictationChange = async (enabled: boolean) => {
+    const prev = continuousDictation;
+    setContinuousDictation(enabled);
+    try {
+      const store = await load("settings.json");
+      await store.set("continuousDictation", enabled);
+    } catch (e) {
+      console.error("Failed to save continuous dictation:", e);
+      setContinuousDictation(prev);
+    }
+  };
+
+  const handleCorrectionsChange = async (next: [string, string][]) => {
+    const prev = corrections;
+    setCorrections(next);
+    try {
+      const store = await load("settings.json");
+      await store.set("dictationCorrections", next);
+    } catch (e) {
+      console.error("Failed to save corrections:", e);
+      setCorrections(prev);
     }
   };
 
@@ -685,6 +713,13 @@ invoke<ModelStatusEntry[]>("get_all_models_status").then(setModels);
             onHotkeyChange={handleHotkeyChange}
             onDeviceChange={handleDeviceChange}
             onTestingMicChange={setTestingMic}
+            continuousDictation={continuousDictation}
+            corrections={corrections}
+            needsLanguage={
+              models.find((m) => m.id === liveModel)?.engine === "whisper" && transcriptionLanguage === "auto"
+            }
+            onContinuousDictationChange={handleContinuousDictationChange}
+            onCorrectionsChange={handleCorrectionsChange}
           />
         );
       case "output":
