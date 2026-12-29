@@ -259,6 +259,13 @@ fn load_whisper(model_id: &str) -> Result<()> {
         }
     }
 
+    // Windows release builds of Whisper use AVX2 and would crash without it.
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    anyhow::ensure!(
+        std::arch::is_x86_feature_detected!("avx2"),
+        "This computer's processor is too old for Whisper models. Use a Parakeet model instead."
+    );
+
     let dir = model_registry::model_dir(model_id);
     let model_path = dir.join("model.bin");
     anyhow::ensure!(model_path.exists(), "Whisper model file not found: {:?}", model_path);

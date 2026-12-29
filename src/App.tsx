@@ -113,6 +113,7 @@ function HistoryWindow() {
 export default function App() {
   const route = getRoute();
   const [status, setStatus] = useState<string>("idle");
+  const [recordingError, setRecordingError] = useState<string | null>(null);
 
   useEffect(() => {
     initTheme();
@@ -163,6 +164,7 @@ export default function App() {
 
     const unlistenToggle = listen<string>("recording-toggle", async (event) => {
       if (event.payload === "start") {
+        setRecordingError(null);
         try {
           const sound = localStorage.getItem("startSound") || "none";
           if (sound !== "none") {
@@ -171,6 +173,7 @@ export default function App() {
           await invoke("start_recording");
         } catch (e) {
           console.error("Failed to start recording:", e);
+          setRecordingError(String(e));
         }
       } else if (event.payload === "stop") {
         try {
@@ -179,6 +182,7 @@ export default function App() {
           await invoke("stop_recording", { autoPaste: pasteMode === "auto" });
         } catch (e) {
           console.error("Failed to stop recording:", e);
+          setRecordingError(String(e));
         }
       } else if (event.payload === "cancel") {
         try {
@@ -196,7 +200,7 @@ export default function App() {
 
   switch (route) {
     case "overlay":
-      return <RecordingOverlay status={status} />;
+      return <RecordingOverlay status={status} error={recordingError} onErrorDismiss={() => setRecordingError(null)} />;
     case "settings":
       return <Settings />;
     case "onboarding":

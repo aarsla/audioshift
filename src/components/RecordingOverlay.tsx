@@ -166,9 +166,12 @@ function truncateMiddle(text: string, maxChars: number): string {
 
 interface Props {
   status: string;
+  /** Why the last recording produced no text. */
+  error: string | null;
+  onErrorDismiss: () => void;
 }
 
-export default function RecordingOverlay({ status }: Props) {
+export default function RecordingOverlay({ status, error, onErrorDismiss }: Props) {
   const [amplitudes, setAmplitudes] = useState<number[]>([]);
   const [seconds, setSeconds] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -316,11 +319,36 @@ export default function RecordingOverlay({ status }: Props) {
     return () => { unlisten.then((fn) => fn()); };
   }, []);
 
+  // Declared after the status effect, which hides the window when recording ends.
+  useEffect(() => {
+    if (!error || status !== "idle") return;
+    const win = getCurrentWebviewWindow();
+    const { w, h, nativeRadius } = THEME_CONFIGS.default;
+    const setup = IS_MAC ? invoke("set_overlay_corner_radius", { radius: nativeRadius }) : Promise.resolve();
+    setup.then(() => positionOverlay(win, w, h)).then(() => win.show());
+    const timer = setTimeout(() => {
+      win.hide();
+      onErrorDismiss();
+    }, 6000);
+    return () => clearTimeout(timer);
+  }, [error, status]);
+
   const formatTime = (s: number) => {
     const m = Math.floor(s / 60);
     const sec = s % 60;
     return `${m}:${sec.toString().padStart(2, "0")}`;
   };
+
+  if (error && status === "idle") {
+    return (
+      <div
+        className="flex items-center justify-center h-full px-4 select-none bg-background/90 rounded-3xl"
+        data-tauri-drag-region
+      >
+        <p className="text-xs leading-relaxed text-center line-clamp-3 text-destructive">{error}</p>
+      </div>
+    );
+  }
 
   if (transcribedText && (theme === "default" || theme === "glass") && status === "idle") {
     const isGlass = theme === "glass";
