@@ -57,7 +57,7 @@ export default function AboutPage({
       <SectionCard title="About AudioShift" icon={<Info size={14} />}>
         <SettingRow label="Version" description="Current app version">
           <span className="text-sm text-muted-foreground font-mono">
-            v1.1.6
+            v1.1.7
           </span>
         </SettingRow>
         <Separator />
