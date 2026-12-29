@@ -861,7 +861,7 @@ invoke<ModelStatusEntry[]>("get_all_models_status").then(setModels);
         )}
         <div className="px-3 pb-3">
           <p className="text-[11px] text-muted-foreground/50 px-3">
-            AudioShift v1.1.8
+            AudioShift v1.2.0
           </p>
         </div>
       </div>
