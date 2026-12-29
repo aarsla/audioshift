@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ArrowRight, TextCursorInput, X } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
-import { SectionCard, SettingRow } from "./shared";
+import { HISTORY_LOCATION_NOTE, SectionCard, SettingRow } from "./shared";
 
 interface Props {
   enabled: boolean;
@@ -49,7 +49,6 @@ export default function DictationCard({
       <SettingRow
         label="Insert text while you speak"
         description="Each phrase appears at the cursor when you pause"
-        note={'Between pauses, say "novi red" (new line), "novi pasus" (new paragraph), "tačka" (full stop) or "zarez" (comma)'}
       >
         <Switch checked={enabled} onCheckedChange={onEnabledChange} />
       </SettingRow>
@@ -83,6 +82,7 @@ export default function DictationCard({
           description={historyDisabled
             ? "Turn on Save History under History first"
             : "Saves the text and audio on this computer, like other recordings"}
+          note={HISTORY_LOCATION_NOTE}
         >
           <Switch
             checked={saveHistory && !historyDisabled}

@@ -401,6 +401,12 @@ pub fn delete_history_entry(app: tauri::AppHandle, id: String) {
     history::delete_entry(&app, &id);
 }
 
+/// Async, because creating a window from a sync command deadlocks on Windows.
+#[tauri::command]
+pub async fn open_history_window(app: tauri::AppHandle) -> Result<(), String> {
+    crate::windows::create_history_window(&app).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub fn clear_history(app: tauri::AppHandle) {
     history::clear_entries(&app);

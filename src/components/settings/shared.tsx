@@ -173,6 +173,9 @@ export function shortcutToDisplay(shortcut: string): string {
   return shortcut.replace(/\+/g, " + ");
 }
 
+export const HISTORY_LOCATION_NOTE =
+  "Saved in Documents/AudioShift. If OneDrive or iCloud syncs your Documents folder, these recordings are uploaded too.";
+
 // --- Shared sub-components ---
 
 export function SettingRow({

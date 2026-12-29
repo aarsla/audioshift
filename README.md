@@ -27,7 +27,7 @@ No accounts. No subscriptions. No cloud.
   | Whisper Medium (Q5) | Whisper | 100+ languages | ~539 MB |
   | Whisper Small (Q5) | Whisper | 100+ languages | ~190 MB |
 
-- **Continuous dictation** (experimental): text appears at the cursor each time you pause, with spoken "new line" / "novi red" commands and a correction list. Nothing is saved to history unless you turn that on. Turn dictation on under Settings > Recording. For Croatian and Bosnian, use the Croatian/Bosnian Compact model, because Whisper makes more mistakes on short phrases
+- **Continuous dictation** (experimental): text appears at the cursor each time you pause, with a list of corrections for words it gets wrong. Nothing is saved to history unless you turn that on. Turn dictation on under Settings > Recording. For Croatian and Bosnian, use the Croatian/Bosnian Compact model, because Whisper makes more mistakes on short phrases
 - **Auto-paste** — transcribed text is inserted directly into the active application
 - **Multilingual support** — Whisper models support 100+ languages with optional translate-to-English
 - **Transcription history** — searchable history with app context, audio recordings, and transcripts saved to `~/Documents/AudioShift`

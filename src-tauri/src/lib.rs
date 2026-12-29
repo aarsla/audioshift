@@ -80,6 +80,7 @@ pub fn run() {
             commands::get_history,
             commands::delete_history_entry,
             commands::clear_history,
+            commands::open_history_window,
             commands::get_all_models_status,
             commands::download_model,
             commands::delete_model,

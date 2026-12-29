@@ -247,23 +247,7 @@ fn clean_phrase(raw: &str, config: &Config) -> String {
     if is_subtitle_artifact(&text) {
         return String::new();
     }
-    let text = apply_corrections(&text, &config.corrections);
-    match spoken_punctuation(&text) {
-        Some(mark) => mark.to_string(),
-        None => apply_commands(&text),
-    }
-}
-
-/// "Tačka" said on its own is punctuation. Inside a phrase it can be a normal word.
-fn spoken_punctuation(phrase: &str) -> Option<&'static str> {
-    let word = phrase.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
-    match word.as_str() {
-        "tačka" | "točka" | "full stop" | "period" => Some("."),
-        "zarez" | "comma" => Some(","),
-        "upitnik" | "question mark" => Some("?"),
-        "dvotačka" | "dvotočka" | "colon" => Some(":"),
-        _ => None,
-    }
+    apply_corrections(&text, &config.corrections)
 }
 
 fn apply_corrections(text: &str, corrections: &[(String, String)]) -> String {
@@ -276,22 +260,6 @@ fn apply_corrections(text: &str, corrections: &[(String, String)]) -> String {
         if let Ok(re) = Regex::new(&format!(r"(?i)\b{}\b", regex::escape(heard))) {
             out = re.replace_all(&out, regex::NoExpand(written.trim())).into_owned();
         }
-    }
-    out
-}
-
-/// Replaces spoken layout commands. A command only counts when it stands alone
-/// between pauses or punctuation, so "novi redovi" or "a new line of drugs" stay text.
-fn apply_commands(text: &str) -> String {
-    let commands = [
-        (r"new paragraph|novi (?:pasus|paragraf|odlomak)", "\n\n"),
-        (r"new line|novi (?:red|redak)", "\n"),
-    ];
-    let mut out = text.to_string();
-    for (pattern, replacement) in commands {
-        let re = Regex::new(&format!(r"(?i)(^|[.!?,:;\n])\s*(?:{pattern})\s*(?:[.!?,:;]+\s*|$)"))
-            .expect("valid command pattern");
-        out = re.replace_all(&out, format!("${{1}}{replacement}")).into_owned();
     }
     out
 }
@@ -318,7 +286,7 @@ fn join_phrase(before: &str, phrase: &str) -> String {
     if phrase.is_empty() {
         return String::new();
     }
-    let starts_sentence = before.trim_end_matches(' ').chars().last().is_none_or(|c| ".!?\n".contains(c));
+    let starts_sentence = before.trim_end_matches(' ').chars().last().is_none_or(|c| ".!?".contains(c));
     let phrase = if starts_sentence { capitalize(phrase) } else { phrase.to_string() };
     let no_space = before.is_empty()
         || before.ends_with(char::is_whitespace)
@@ -505,21 +473,6 @@ mod tests {
     }
 
     #[test]
-    fn commands_need_to_stand_alone() {
-        assert_eq!(apply_commands("Novi red."), "\n");
-        assert_eq!(apply_commands("Bez temperature. Novi red. Pluća uredna."), "Bez temperature.\nPluća uredna.");
-        assert_eq!(apply_commands("Novi pasus"), "\n\n");
-        assert_eq!(apply_commands("Dodan je novi red u tabeli."), "Dodan je novi red u tabeli.");
-        assert_eq!(apply_commands("New line."), "\n");
-    }
-
-    #[test]
-    fn spoken_punctuation_must_be_the_whole_phrase() {
-        assert_eq!(spoken_punctuation("Tačka."), Some("."));
-        assert_eq!(spoken_punctuation("bolna tačka"), None);
-    }
-
-    #[test]
     fn corrections_match_whole_words() {
         let c = vec![("amlo dipin".into(), "Amlodipin".into()), ("ekg".into(), "EKG".into())];
         assert_eq!(apply_corrections("Uveden amlo dipin, ekg uredan, ekgovi", &c), "Uveden Amlodipin, EKG uredan, ekgovi");
@@ -531,8 +484,6 @@ mod tests {
         assert_eq!(join_phrase("Bol.", "nema"), " Nema");
         assert_eq!(join_phrase("Bol", "nema"), " nema");
         assert_eq!(join_phrase("Bol", "."), ".");
-        assert_eq!(join_phrase("Bol.\n", "Nema"), "Nema");
-        assert_eq!(join_phrase("Bol", "\n"), "\n");
         assert_eq!(join_phrase("Bol", ""), "");
     }
 }
