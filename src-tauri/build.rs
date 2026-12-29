@@ -1,6 +1,8 @@
 fn main() {
     #[cfg(target_os = "macos")]
     {
+        add_xcode_clang_runtime_search_path();
+
         cc::Build::new()
             .file("src/screen_helper.m")
             .compile("screen_helper");
@@ -81,4 +83,42 @@ fn main() {
     }
 
     tauri_build::build();
+}
+
+#[cfg(target_os = "macos")]
+fn add_xcode_clang_runtime_search_path() {
+    let Ok(output) = std::process::Command::new("xcrun")
+        .args(["--find", "clang"])
+        .output()
+    else {
+        return;
+    };
+    if !output.status.success() {
+        return;
+    }
+
+    let clang = String::from_utf8_lossy(&output.stdout);
+    let Some(toolchain_dir) = std::path::Path::new(clang.trim()).ancestors().nth(3) else {
+        return;
+    };
+    let clang_lib_dir = toolchain_dir.join("usr/lib/clang");
+    let Ok(entries) = std::fs::read_dir(clang_lib_dir) else {
+        return;
+    };
+
+    let mut runtime_dirs: Vec<_> = entries
+        .filter_map(|entry| {
+            let dir = entry.ok()?.path().join("lib/darwin");
+            if dir.join("libclang_rt.osx.a").exists() {
+                Some(dir)
+            } else {
+                None
+            }
+        })
+        .collect();
+    runtime_dirs.sort();
+
+    if let Some(dir) = runtime_dirs.last() {
+        println!("cargo:rustc-link-search=native={}", dir.display());
+    }
 }

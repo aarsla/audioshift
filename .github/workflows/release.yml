@@ -17,7 +17,7 @@ jobs:
           - platform: macos-latest
             args: --target aarch64-apple-darwin
           - platform: windows-latest
-            args: ""
+            args: --config src-tauri/tauri.windows-bundle.conf.json
 
     runs-on: ${{ matrix.platform }}
 
@@ -60,6 +60,11 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" $KEYCHAIN_PATH
           security list-keychain -d user -s $KEYCHAIN_PATH
 
+      - name: Stage Windows runtime DLLs
+        if: matrix.platform == 'windows-latest'
+        shell: pwsh
+        run: ./scripts/stage-windows-runtime.ps1
+
       - name: Build and release
         uses: tauri-apps/tauri-action@v0
         env:
@@ -78,3 +83,8 @@ jobs:
           prerelease: false
           args: ${{ matrix.args }}
           updaterJsonPreferNsis: true
+
+      - name: Verify Windows installers
+        if: matrix.platform == 'windows-latest'
+        shell: pwsh
+        run: ./scripts/verify-windows-installers.ps1

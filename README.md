@@ -67,6 +67,45 @@ Download the `.exe` installer from the [releases page](https://github.com/aarsla
 
 If the installer is blocked entirely, you may need to temporarily adjust: **Settings > Privacy & Security > Windows Security > App & browser control > Smart App Control** — set to **Off** or **Warn**.
 
+#### If AudioShift does not install or start
+
+The installer includes the runtime DLLs AudioShift needs and sets up WebView2 if it is missing. Versions 1.1.6 and earlier do not include the DLLs.
+
+| Problem | Install |
+|---------|---------|
+| `MSVCP140.dll`, `MSVCP140_1.dll` or `VCRUNTIME140.dll` was not found (1.1.6 and earlier) | [Visual C++ Redistributable x64](https://aka.ms/vs/17/release/vc_redist.x64.exe) |
+| WebView2 is missing or fails to install | [WebView2 Runtime](https://go.microsoft.com/fwlink/p/?LinkId=2124703) (needs internet) or the [offline installer, x64](https://go.microsoft.com/fwlink/?linkid=2124701) (~295 MB) |
+| `DirectML.dll` was not found (1.1.6 and earlier) | A newer AudioShift version, or the `.msi` from the [releases page](https://github.com/aarsla/audioshift/releases) |
+
+### Offline installation
+
+To set up a computer without internet access, download these on another machine and copy them over:
+
+1. The AudioShift installer from the [releases page](https://github.com/aarsla/audioshift/releases).
+2. Windows only: the [WebView2 offline installer, x64](https://go.microsoft.com/fwlink/?linkid=2124701). Run it before the AudioShift installer. For AudioShift 1.1.6 and earlier, also install the [Visual C++ Redistributable x64](https://aka.ms/vs/17/release/vc_redist.x64.exe).
+3. The files for at least one speech model from the table below.
+
+Before opening AudioShift, create a folder named after the model ID inside the models folder:
+
+- **Windows:** `%APPDATA%\io.audioshift.desktop\models\<model ID>\`
+- **macOS:** `~/Library/Application Support/io.audioshift.desktop/models/<model ID>/`
+
+Put the model files in that folder and rename them as shown. AudioShift only recognizes these exact names.
+
+| Model ID | Download | Save as |
+|----------|----------|---------|
+| `parakeet-tdt-0.6b-v3` (all 5 files) | [encoder-model.int8.onnx](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/main/encoder-model.int8.onnx) (636 MB) | `encoder-model.onnx` |
+| | [decoder_joint-model.int8.onnx](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/main/decoder_joint-model.int8.onnx) (24 MB) | `decoder_joint-model.onnx` |
+| | [vocab.txt](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/main/vocab.txt) | `vocab.txt` |
+| | [config.json](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/main/config.json) | `config.json` |
+| | [nemo128.onnx](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/main/nemo128.onnx) | `nemo128.onnx` |
+| `whisper-large-v3-turbo-q5_0` | [ggml-large-v3-turbo-q5_0.bin](https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin) (574 MB) | `model.bin` |
+| `whisper-large-v3-turbo-q8_0` | [ggml-large-v3-turbo-q8_0.bin](https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q8_0.bin) (874 MB) | `model.bin` |
+| `whisper-medium-q5_0` | [ggml-medium-q5_0.bin](https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-medium-q5_0.bin) (539 MB) | `model.bin` |
+| `whisper-small-q5_1` | [ggml-small-q5_1.bin](https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin) (190 MB) | `model.bin` |
+
+Open AudioShift and select that model during setup.
+
 ## Development
 
 ### Prerequisites
