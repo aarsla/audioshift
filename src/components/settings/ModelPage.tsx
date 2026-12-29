@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
-import { Box, Download, Loader2, RefreshCw, Trash2, ChevronDown, Languages, Search } from "lucide-react";
+import { Box, Download, Loader2, RefreshCw, Trash2, ChevronDown, Info, Languages, Search } from "lucide-react";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { SectionCard, SettingRow, formatBytes, type ModelStatusEntry, type DownloadProgress } from "./shared";
@@ -135,6 +136,43 @@ function EngineBadge({ engine }: { engine: string }) {
     >
       {engine}
     </span>
+  );
+}
+
+function RepoLink({ repo, children }: { repo: string; children: string }) {
+  return (
+    <button
+      onClick={() => openUrl(`https://huggingface.co/${repo}`)}
+      className="text-left break-all text-primary hover:underline cursor-pointer"
+    >
+      {children}
+    </button>
+  );
+}
+
+function ModelDetails({ model, id, open }: { model: ModelStatusEntry; id: string; open: boolean }) {
+  return (
+    // Animating the grid row lets the panel slide to its natural height.
+    <div
+      id={id}
+      inert={!open}
+      className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${
+        open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+      }`}
+    >
+      <div className="min-h-0 overflow-hidden">
+        <dl className="pt-2 pl-5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-foreground">
+          <dt className="text-muted-foreground">Model</dt>
+          <dd><RepoLink repo={model.sourceRepo}>{model.sourceRepo.split("/")[1]}</RepoLink></dd>
+          <dt className="text-muted-foreground">Made by</dt>
+          <dd>{model.author}</dd>
+          <dt className="text-muted-foreground">Converted by</dt>
+          <dd><RepoLink repo={model.filesRepo}>{model.filesRepo.split("/")[0]}</RepoLink></dd>
+          <dt className="text-muted-foreground">License</dt>
+          <dd>{model.license}</dd>
+        </dl>
+      </div>
+    </div>
   );
 }
 
@@ -346,6 +384,7 @@ export default function ModelPage({
   onLanguageChange,
   onTranslateChange,
 }: Props) {
+  const [detailsId, setDetailsId] = useState<string | null>(null);
   const liveModelEntry = models.find((m) => m.id === liveModel);
   const isWhisper = liveModelEntry?.engine === "whisper";
   const isTurbo = liveModel.includes("turbo");
@@ -403,99 +442,112 @@ export default function ModelPage({
           {models.map((model) => {
             const isDownloading = downloadingModelId === model.id && downloadProgress != null;
             return (
-              <div key={model.id} className="py-3 flex items-center gap-3">
-                {/* Status dot */}
-                <div
-                  className={`w-2 h-2 rounded-full shrink-0 ${
-                    model.ready ? "bg-emerald-500" : "bg-muted-foreground/30"
-                  }`}
-                />
+              <div key={model.id} className="py-3">
+                <div className="flex items-center gap-3">
+                  {/* Status dot */}
+                  <div
+                    className={`w-2 h-2 rounded-full shrink-0 ${
+                      model.ready ? "bg-emerald-500" : "bg-muted-foreground/30"
+                    }`}
+                  />
 
-                {/* Info */}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium text-foreground">{model.name}</span>
-                    <EngineBadge engine={model.engine} />
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    {model.description}
-                  </p>
-                  <div className="text-[11px] text-muted-foreground/70 mt-0.5">
-                    {model.ready
-                      ? `${formatBytes(model.diskSize)} on disk`
-                      : `~${model.sizeLabel} download`}
-                    {model.updateAvailable && (
-                      <span className="text-primary"> · Update available (~{model.sizeLabel})</span>
+                  {/* Info */}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium text-foreground">{model.name}</span>
+                      <EngineBadge engine={model.engine} />
+                      <button
+                        onClick={() => setDetailsId(detailsId === model.id ? null : model.id)}
+                        aria-label={`About ${model.name}`}
+                        aria-expanded={detailsId === model.id}
+                        aria-controls={`details-${model.id}`}
+                        className="text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                      >
+                        <Info size={13} />
+                      </button>
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      {model.description}
+                    </p>
+                    <div className="text-[11px] text-muted-foreground/70 mt-0.5">
+                      {model.ready
+                        ? `${formatBytes(model.diskSize)} on disk`
+                        : `~${model.sizeLabel} download`}
+                      {model.updateAvailable && (
+                        <span className="text-primary"> · Update available (~{model.sizeLabel})</span>
+                      )}
+                    </div>
+                    {downloadError?.modelId === model.id && (
+                      <p className="text-xs text-destructive mt-1 break-words">
+                        {model.ready ? "Update failed" : "Download failed"}: {downloadError.message}
+                      </p>
+                    )}
+                    {isDownloading && downloadProgress && (
+                      <div className="mt-2 space-y-1">
+                        <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-primary rounded-full transition-all duration-300"
+                            style={{ width: `${downloadProgress.progress}%` }}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                          <span>{downloadProgress.file}</span>
+                          <span>{downloadProgress.progress}%</span>
+                        </div>
+                      </div>
                     )}
                   </div>
-                  {downloadError?.modelId === model.id && (
-                    <p className="text-xs text-destructive mt-1 break-words">
-                      {model.ready ? "Update failed" : "Download failed"}: {downloadError.message}
-                    </p>
-                  )}
-                  {isDownloading && downloadProgress && (
-                    <div className="mt-2 space-y-1">
-                      <div className="h-1.5 bg-muted rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-primary rounded-full transition-all duration-300"
-                          style={{ width: `${downloadProgress.progress}%` }}
-                        />
-                      </div>
-                      <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-                        <span>{downloadProgress.file}</span>
-                        <span>{downloadProgress.progress}%</span>
-                      </div>
-                    </div>
-                  )}
-                </div>
 
-                {/* Action */}
-                <div className="shrink-0 flex items-center gap-2">
-                  {model.updateAvailable && (
-                    <button
-                      onClick={() => onDownloadModel(model.id)}
-                      disabled={downloadingModelId != null}
-                      className="flex items-center gap-1 px-2.5 py-1 text-xs rounded-md
-                                 bg-primary text-primary-foreground hover:bg-primary/90
-                                 transition-colors disabled:opacity-50"
-                    >
-                      {downloadingModelId === model.id ? (
-                        <Loader2 size={11} className="animate-spin" />
-                      ) : (
-                        <RefreshCw size={11} />
-                      )}
-                      Update
-                    </button>
-                  )}
-                  {model.ready ? (
-                    <button
-                      onClick={() => onDeleteModel(model.id)}
-                      disabled={downloadingModelId === model.id}
-                      className="flex items-center gap-1 px-2.5 py-1 text-xs rounded-md
-                                 bg-secondary border border-border text-muted-foreground
-                                 hover:bg-destructive/10 hover:text-destructive hover:border-destructive/30
-                                 transition-colors disabled:opacity-50"
-                    >
-                      <Trash2 size={11} />
-                      Delete
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => onDownloadModel(model.id)}
-                      disabled={isDownloading || downloadingModelId != null}
-                      className="flex items-center gap-1 px-2.5 py-1 text-xs rounded-md
-                                 bg-primary text-primary-foreground hover:bg-primary/90
-                                 transition-colors disabled:opacity-50"
-                    >
-                      {isDownloading ? (
-                        <Loader2 size={11} className="animate-spin" />
-                      ) : (
-                        <Download size={11} />
-                      )}
-                      Download
-                    </button>
-                  )}
+                  {/* Action */}
+                  <div className="shrink-0 flex items-center gap-2">
+                    {model.updateAvailable && (
+                      <button
+                        onClick={() => onDownloadModel(model.id)}
+                        disabled={downloadingModelId != null}
+                        className="flex items-center gap-1 px-2.5 py-1 text-xs rounded-md
+                                   bg-primary text-primary-foreground hover:bg-primary/90
+                                   transition-colors disabled:opacity-50"
+                      >
+                        {downloadingModelId === model.id ? (
+                          <Loader2 size={11} className="animate-spin" />
+                        ) : (
+                          <RefreshCw size={11} />
+                        )}
+                        Update
+                      </button>
+                    )}
+                    {model.ready ? (
+                      <button
+                        onClick={() => onDeleteModel(model.id)}
+                        disabled={downloadingModelId === model.id}
+                        className="flex items-center gap-1 px-2.5 py-1 text-xs rounded-md
+                                   bg-secondary border border-border text-muted-foreground
+                                   hover:bg-destructive/10 hover:text-destructive hover:border-destructive/30
+                                   transition-colors disabled:opacity-50"
+                      >
+                        <Trash2 size={11} />
+                        Delete
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => onDownloadModel(model.id)}
+                        disabled={isDownloading || downloadingModelId != null}
+                        className="flex items-center gap-1 px-2.5 py-1 text-xs rounded-md
+                                   bg-primary text-primary-foreground hover:bg-primary/90
+                                   transition-colors disabled:opacity-50"
+                      >
+                        {isDownloading ? (
+                          <Loader2 size={11} className="animate-spin" />
+                        ) : (
+                          <Download size={11} />
+                        )}
+                        Download
+                      </button>
+                    )}
+                  </div>
                 </div>
+                {/* Below the row, so opening it does not move the dot or the buttons */}
+                <ModelDetails model={model} id={`details-${model.id}`} open={detailsId === model.id} />
               </div>
             );
           })}

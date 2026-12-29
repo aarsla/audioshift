@@ -22,6 +22,11 @@ export interface ModelStatusEntry {
   name: string;
   engine: "parakeet" | "whisper" | "fastconformer";
   description: string;
+  author: string;
+  /** Hugging Face repositories: the original model, and the converted copy we download. */
+  sourceRepo: string;
+  filesRepo: string;
+  license: string;
   sizeLabel: string;
   ready: boolean;
   updateAvailable: boolean;

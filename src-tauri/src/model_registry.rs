@@ -13,12 +13,26 @@ pub struct ModelDef {
     pub name: &'static str,
     pub engine: Engine,
     pub description: &'static str,
+    /// Who made the original model.
+    pub author: &'static str,
+    /// Hugging Face repository of the original model. `files` may come from a converted copy.
+    pub source_repo: &'static str,
+    pub license: &'static str,
     pub files: &'static [ModelFile],
 }
 
 impl ModelDef {
     pub fn total_bytes(&self) -> u64 {
         self.files.iter().map(|f| f.bytes).sum()
+    }
+
+    /// Hugging Face repository the files are downloaded from.
+    pub fn files_repo(&self) -> &'static str {
+        self.files
+            .first()
+            .and_then(|f| f.url.strip_prefix("https://huggingface.co/"))
+            .and_then(|path| path.split_once("/resolve/"))
+            .map_or(self.source_repo, |(repo, _)| repo)
     }
 }
 
@@ -40,6 +54,9 @@ pub static MODELS: &[ModelDef] = &[
         name: "Parakeet TDT 0.6b v3",
         engine: Engine::Parakeet,
         description: "Fast and accurate. Detects 25 European languages, including English.",
+        author: "NVIDIA",
+        source_repo: "nvidia/parakeet-tdt-0.6b-v3",
+        license: "CC BY 4.0",
         files: &[
             ModelFile { url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/14bad591109f9512ad41f964d38c55b3c5d4a67e/encoder-model.int8.onnx", rename_to: Some("encoder-model.onnx"), bytes: 636_386_400 },
             ModelFile { url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/14bad591109f9512ad41f964d38c55b3c5d4a67e/decoder_joint-model.int8.onnx", rename_to: Some("decoder_joint-model.onnx"), bytes: 23_543_873 },
@@ -53,6 +70,9 @@ pub static MODELS: &[ModelDef] = &[
         name: "Parakeet Ultra 0.6b",
         engine: Engine::Parakeet,
         description: "Parakeet v3 tuned further by Moondream, including for background noise. Same 25 languages.",
+        author: "Moondream, based on NVIDIA Parakeet v3",
+        source_repo: "moondream/parakeet-ultra",
+        license: "CC BY 4.0",
         files: &[
             ModelFile { url: "https://huggingface.co/Masterx/parakeet-tdt-0.6b-ultra-onnx/resolve/99b09f030a5a6efeaa13cf2cf54592100ce2c3f1/encoder-model.int8.onnx", rename_to: Some("encoder-model.onnx"), bytes: 652_183_214 },
             ModelFile { url: "https://huggingface.co/Masterx/parakeet-tdt-0.6b-ultra-onnx/resolve/99b09f030a5a6efeaa13cf2cf54592100ce2c3f1/decoder_joint-model.int8.onnx", rename_to: Some("decoder_joint-model.onnx"), bytes: 18_202_004 },
@@ -63,7 +83,10 @@ pub static MODELS: &[ModelDef] = &[
         id: "fastconformer-hr",
         name: "Croatian/Bosnian Compact",
         engine: Engine::FastConformer,
-        description: "Croatian only, also works for Bosnian. Fast on older computers, less accurate than Whisper Turbo.",
+        description: "For Croatian, also works for Bosnian. Best choice for dictation in these languages, and fast on older computers.",
+        author: "NVIDIA",
+        source_repo: "nvidia/stt_hr_fastconformer_hybrid_large_pc",
+        license: "CC BY 4.0",
         files: &[
             ModelFile { url: "https://huggingface.co/Sporer/sherpa-onnx-stt-hr-fastconformer-hybrid-large-pc-int8/resolve/0cb38e63da3c8c16adc38a877a01f3bf7e524c89/encoder.int8.onnx", rename_to: None, bytes: 131_113_680 },
             ModelFile { url: "https://huggingface.co/Sporer/sherpa-onnx-stt-hr-fastconformer-hybrid-large-pc-int8/resolve/0cb38e63da3c8c16adc38a877a01f3bf7e524c89/decoder.int8.onnx", rename_to: None, bytes: 3_464_343 },
@@ -76,6 +99,9 @@ pub static MODELS: &[ModelDef] = &[
         name: "Whisper Large v3 Turbo (Q5)",
         engine: Engine::Whisper,
         description: "Multilingual, highly accurate. Supports 100+ languages.",
+        author: "OpenAI",
+        source_repo: "openai/whisper-large-v3-turbo",
+        license: "MIT",
         files: &[
             ModelFile { url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin", rename_to: Some("model.bin"), bytes: 574_041_195 },
         ],
@@ -85,6 +111,9 @@ pub static MODELS: &[ModelDef] = &[
         name: "Whisper Large v3 Turbo (Q8)",
         engine: Engine::Whisper,
         description: "Multilingual, highest accuracy. Higher quality quantization.",
+        author: "OpenAI",
+        source_repo: "openai/whisper-large-v3-turbo",
+        license: "MIT",
         files: &[
             ModelFile { url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q8_0.bin", rename_to: Some("model.bin"), bytes: 874_188_075 },
         ],
@@ -94,6 +123,9 @@ pub static MODELS: &[ModelDef] = &[
         name: "Whisper Medium (Q5)",
         engine: Engine::Whisper,
         description: "Multilingual, moderate speed and accuracy. Good middle ground.",
+        author: "OpenAI",
+        source_repo: "openai/whisper-medium",
+        license: "MIT",
         files: &[
             ModelFile { url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-medium-q5_0.bin", rename_to: Some("model.bin"), bytes: 539_212_467 },
         ],
@@ -103,6 +135,9 @@ pub static MODELS: &[ModelDef] = &[
         name: "Whisper Small (Q5)",
         engine: Engine::Whisper,
         description: "Multilingual, fastest Whisper model. Smallest download.",
+        author: "OpenAI",
+        source_repo: "openai/whisper-small",
+        license: "MIT",
         files: &[
             ModelFile { url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin", rename_to: Some("model.bin"), bytes: 190_085_487 },
         ],
@@ -207,12 +242,21 @@ mod tests {
     ];
 
     #[test]
+    fn files_repo_comes_from_the_download_url() {
+        assert_eq!(find_model("fastconformer-hr").unwrap().files_repo(), "Sporer/sherpa-onnx-stt-hr-fastconformer-hybrid-large-pc-int8");
+        assert!(MODELS.iter().all(|m| m.files_repo() != m.source_repo));
+    }
+
+    #[test]
     fn selects_missing_and_outdated_files() {
         let def = ModelDef {
             id: "test",
             name: "Test",
             engine: Engine::Parakeet,
             description: "",
+            author: "Test",
+            source_repo: "test/test",
+            license: "MIT",
             files: FILES,
         };
         let dir = std::env::temp_dir().join(format!("audioshift-registry-{}", std::process::id()));
