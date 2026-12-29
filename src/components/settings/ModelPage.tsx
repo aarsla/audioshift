@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Box, Download, Loader2, Trash2, ChevronDown, Languages, Search } from "lucide-react";
+import { Box, Download, Loader2, RefreshCw, Trash2, ChevronDown, Languages, Search } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { SectionCard, SettingRow, formatBytes, type ModelStatusEntry, type DownloadProgress } from "./shared";
@@ -114,6 +114,7 @@ interface Props {
   modelPreloading: boolean;
   downloadProgress: DownloadProgress | null;
   downloadingModelId: string | null;
+  downloadError: { modelId: string; message: string } | null;
   transcriptionLanguage: string;
   translateToEnglish: boolean;
   onDownloadModel: (modelId: string) => void;
@@ -336,6 +337,7 @@ export default function ModelPage({
   modelPreloading,
   downloadProgress,
   downloadingModelId,
+  downloadError,
   transcriptionLanguage,
   translateToEnglish,
   onDownloadModel,
@@ -422,7 +424,15 @@ export default function ModelPage({
                     {model.ready
                       ? `${formatBytes(model.diskSize)} on disk`
                       : `~${model.sizeLabel} download`}
+                    {model.updateAvailable && (
+                      <span className="text-primary"> · Update available (~{model.sizeLabel})</span>
+                    )}
                   </div>
+                  {downloadError?.modelId === model.id && (
+                    <p className="text-xs text-destructive mt-1 break-words">
+                      {model.ready ? "Update failed" : "Download failed"}: {downloadError.message}
+                    </p>
+                  )}
                   {isDownloading && downloadProgress && (
                     <div className="mt-2 space-y-1">
                       <div className="h-1.5 bg-muted rounded-full overflow-hidden">
@@ -440,11 +450,27 @@ export default function ModelPage({
                 </div>
 
                 {/* Action */}
-                <div className="shrink-0">
+                <div className="shrink-0 flex items-center gap-2">
+                  {model.updateAvailable && (
+                    <button
+                      onClick={() => onDownloadModel(model.id)}
+                      disabled={downloadingModelId != null}
+                      className="flex items-center gap-1 px-2.5 py-1 text-xs rounded-md
+                                 bg-primary text-primary-foreground hover:bg-primary/90
+                                 transition-colors disabled:opacity-50"
+                    >
+                      {downloadingModelId === model.id ? (
+                        <Loader2 size={11} className="animate-spin" />
+                      ) : (
+                        <RefreshCw size={11} />
+                      )}
+                      Update
+                    </button>
+                  )}
                   {model.ready ? (
                     <button
                       onClick={() => onDeleteModel(model.id)}
-                      disabled={isDownloading}
+                      disabled={downloadingModelId === model.id}
                       className="flex items-center gap-1 px-2.5 py-1 text-xs rounded-md
                                  bg-secondary border border-border text-muted-foreground
                                  hover:bg-destructive/10 hover:text-destructive hover:border-destructive/30

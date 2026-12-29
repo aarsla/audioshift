@@ -31,8 +31,11 @@ pub fn recordings_dir() -> PathBuf {
 }
 
 pub fn save_recording(samples: &[f32], meta: &RecordingMeta) -> Result<PathBuf> {
-    let dir = recordings_dir().join(&meta.id);
-    fs::create_dir_all(&dir).context("Failed to create recording directory")?;
+    let base = recordings_dir();
+    fs::create_dir_all(&base).context("Failed to create recordings directory")?;
+
+    let dir = base.join(&meta.id);
+    fs::create_dir(&dir).context("Failed to create recording directory")?;
 
     // Write WAV
     let wav_path = dir.join("output.wav");

@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -12,31 +12,50 @@ pub struct ModelDef {
     pub name: &'static str,
     pub engine: Engine,
     pub description: &'static str,
-    pub approx_bytes: u64,
     pub files: &'static [ModelFile],
+}
+
+impl ModelDef {
+    pub fn total_bytes(&self) -> u64 {
+        self.files.iter().map(|f| f.bytes).sum()
+    }
 }
 
 pub struct ModelFile {
     pub url: &'static str,
     /// Rename the downloaded file to this name (if Some).
     pub rename_to: Option<&'static str>,
+    /// Exact size. An installed file of any other size is an older version.
+    pub bytes: u64,
 }
 
 pub const DEFAULT_MODEL_ID: &str = "parakeet-tdt-0.6b-v3";
 
 pub static MODELS: &[ModelDef] = &[
+    // Parakeet URLs point at fixed commits so upstream changes cannot alter what users get.
+    // To ship newer files, update the commit and the sizes together.
     ModelDef {
         id: "parakeet-tdt-0.6b-v3",
         name: "Parakeet TDT 0.6b v3",
         engine: Engine::Parakeet,
-        description: "Fast, accurate English transcription. Best balance of speed and quality.",
-        approx_bytes: 680_000_000,
+        description: "Fast and accurate. Detects 25 European languages, including English.",
         files: &[
-            ModelFile { url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/main/encoder-model.int8.onnx", rename_to: Some("encoder-model.onnx") },
-            ModelFile { url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/main/decoder_joint-model.int8.onnx", rename_to: Some("decoder_joint-model.onnx") },
-            ModelFile { url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/main/vocab.txt", rename_to: None },
-            ModelFile { url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/main/config.json", rename_to: None },
-            ModelFile { url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/main/nemo128.onnx", rename_to: None },
+            ModelFile { url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/14bad591109f9512ad41f964d38c55b3c5d4a67e/encoder-model.int8.onnx", rename_to: Some("encoder-model.onnx"), bytes: 636_386_400 },
+            ModelFile { url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/14bad591109f9512ad41f964d38c55b3c5d4a67e/decoder_joint-model.int8.onnx", rename_to: Some("decoder_joint-model.onnx"), bytes: 23_543_873 },
+            ModelFile { url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/14bad591109f9512ad41f964d38c55b3c5d4a67e/vocab.txt", rename_to: None, bytes: 93_939 },
+            ModelFile { url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/14bad591109f9512ad41f964d38c55b3c5d4a67e/config.json", rename_to: None, bytes: 221 },
+            ModelFile { url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/14bad591109f9512ad41f964d38c55b3c5d4a67e/nemo128.onnx", rename_to: None, bytes: 138_778 },
+        ],
+    },
+    ModelDef {
+        id: "parakeet-ultra-0.6b",
+        name: "Parakeet Ultra 0.6b",
+        engine: Engine::Parakeet,
+        description: "Parakeet v3 tuned further by Moondream, including for background noise. Same 25 languages.",
+        files: &[
+            ModelFile { url: "https://huggingface.co/Masterx/parakeet-tdt-0.6b-ultra-onnx/resolve/99b09f030a5a6efeaa13cf2cf54592100ce2c3f1/encoder-model.int8.onnx", rename_to: Some("encoder-model.onnx"), bytes: 652_183_214 },
+            ModelFile { url: "https://huggingface.co/Masterx/parakeet-tdt-0.6b-ultra-onnx/resolve/99b09f030a5a6efeaa13cf2cf54592100ce2c3f1/decoder_joint-model.int8.onnx", rename_to: Some("decoder_joint-model.onnx"), bytes: 18_202_004 },
+            ModelFile { url: "https://huggingface.co/Masterx/parakeet-tdt-0.6b-ultra-onnx/resolve/99b09f030a5a6efeaa13cf2cf54592100ce2c3f1/vocab.txt", rename_to: None, bytes: 93_939 },
         ],
     },
     ModelDef {
@@ -44,9 +63,8 @@ pub static MODELS: &[ModelDef] = &[
         name: "Whisper Large v3 Turbo (Q5)",
         engine: Engine::Whisper,
         description: "Multilingual, highly accurate. Supports 100+ languages.",
-        approx_bytes: 574_000_000,
         files: &[
-            ModelFile { url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin", rename_to: Some("model.bin") },
+            ModelFile { url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin", rename_to: Some("model.bin"), bytes: 574_041_195 },
         ],
     },
     ModelDef {
@@ -54,9 +72,8 @@ pub static MODELS: &[ModelDef] = &[
         name: "Whisper Large v3 Turbo (Q8)",
         engine: Engine::Whisper,
         description: "Multilingual, highest accuracy. Higher quality quantization.",
-        approx_bytes: 874_000_000,
         files: &[
-            ModelFile { url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q8_0.bin", rename_to: Some("model.bin") },
+            ModelFile { url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q8_0.bin", rename_to: Some("model.bin"), bytes: 874_188_075 },
         ],
     },
     ModelDef {
@@ -64,9 +81,8 @@ pub static MODELS: &[ModelDef] = &[
         name: "Whisper Medium (Q5)",
         engine: Engine::Whisper,
         description: "Multilingual, moderate speed and accuracy. Good middle ground.",
-        approx_bytes: 539_000_000,
         files: &[
-            ModelFile { url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-medium-q5_0.bin", rename_to: Some("model.bin") },
+            ModelFile { url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-medium-q5_0.bin", rename_to: Some("model.bin"), bytes: 539_212_467 },
         ],
     },
     ModelDef {
@@ -74,9 +90,8 @@ pub static MODELS: &[ModelDef] = &[
         name: "Whisper Small (Q5)",
         engine: Engine::Whisper,
         description: "Multilingual, fastest Whisper model. Smallest download.",
-        approx_bytes: 190_000_000,
         files: &[
-            ModelFile { url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin", rename_to: Some("model.bin") },
+            ModelFile { url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin", rename_to: Some("model.bin"), bytes: 190_085_487 },
         ],
     },
 ];
@@ -108,6 +123,28 @@ pub fn model_ready(id: &str) -> bool {
         }
     }
     true
+}
+
+/// True if the installed file has a different size from the one we ship now.
+fn file_outdated(dir: &Path, file: &ModelFile) -> bool {
+    std::fs::metadata(dir.join(file_dest_name(file))).is_ok_and(|m| m.len() != file.bytes)
+}
+
+/// True if the model works but newer files are available. An outdated model stays usable.
+pub fn model_update_available(id: &str) -> bool {
+    let Some(def) = find_model(id) else {
+        return false;
+    };
+    let dir = model_dir(id);
+    model_ready(id) && def.files.iter().any(|f| file_outdated(&dir, f))
+}
+
+/// Files that are missing from `dir` or differ from the current version.
+pub fn files_to_download<'a>(def: &'a ModelDef, dir: &Path) -> Vec<&'a ModelFile> {
+    def.files
+        .iter()
+        .filter(|f| !dir.join(file_dest_name(f)).exists() || file_outdated(dir, f))
+        .collect()
 }
 
 pub fn model_disk_size(id: &str) -> u64 {
@@ -144,5 +181,48 @@ pub fn size_label(bytes: u64) -> String {
         format!("{:.1} GB", bytes as f64 / 1_000_000_000.0)
     } else {
         format!("{} MB", bytes / 1_000_000)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const FILES: &[ModelFile] = &[
+        ModelFile { url: "https://example.com/a.int8.onnx", rename_to: Some("a.onnx"), bytes: 3 },
+        ModelFile { url: "https://example.com/vocab.txt", rename_to: None, bytes: 2 },
+    ];
+
+    #[test]
+    fn selects_missing_and_outdated_files() {
+        let def = ModelDef {
+            id: "test",
+            name: "Test",
+            engine: Engine::Parakeet,
+            description: "",
+            files: FILES,
+        };
+        let dir = std::env::temp_dir().join(format!("audioshift-registry-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let names = || -> Vec<&str> {
+            files_to_download(&def, &dir).into_iter().map(file_dest_name).collect()
+        };
+
+        assert_eq!(names(), ["a.onnx", "vocab.txt"]);
+        std::fs::write(dir.join("a.onnx"), "old!").unwrap();
+        std::fs::write(dir.join("vocab.txt"), "ok").unwrap();
+        assert_eq!(names(), ["a.onnx"]);
+        std::fs::write(dir.join("a.onnx"), "new").unwrap();
+        assert!(names().is_empty());
+
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn model_ids_are_unique() {
+        for (i, m) in MODELS.iter().enumerate() {
+            assert!(MODELS[i + 1..].iter().all(|other| other.id != m.id), "duplicate id {}", m.id);
+        }
+        assert!(find_model(DEFAULT_MODEL_ID).is_some());
     }
 }

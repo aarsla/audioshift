@@ -55,6 +55,7 @@ export default function Settings() {
   const [liveModel, setLiveModel] = useState("parakeet-tdt-0.6b-v3");
   const [downloadProgress, setDownloadProgress] = useState<DownloadProgress | null>(null);
   const [downloadingModelId, setDownloadingModelId] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<{ modelId: string; message: string } | null>(null);
   const [modelPreloading, setModelPreloading] = useState(false);
   const [transcriptionLanguage, setTranscriptionLanguage] = useState("auto");
   const [translateToEnglish, setTranslateToEnglish] = useState(false);
@@ -492,12 +493,16 @@ invoke<ModelStatusEntry[]>("get_all_models_status").then(setModels);
 
   const handleDownloadModel = async (modelId: string) => {
     setDownloadingModelId(modelId);
+    setDownloadError(null);
     try {
-      await invoke("delete_model", { modelId });
-      setModels(await invoke<ModelStatusEntry[]>("get_all_models_status"));
+      // Clear leftovers of a failed download. A working model is kept until its update is ready.
+      if (!models.find((m) => m.id === modelId)?.ready) {
+        await invoke("delete_model", { modelId });
+      }
       await invoke("download_model", { modelId });
     } catch (e) {
       console.error("Failed to download model:", e);
+      setDownloadError({ modelId, message: String(e) });
       setDownloadingModelId(null);
       setDownloadProgress(null);
     }
@@ -701,6 +706,7 @@ invoke<ModelStatusEntry[]>("get_all_models_status").then(setModels);
             modelPreloading={modelPreloading}
             downloadProgress={downloadProgress}
             downloadingModelId={downloadingModelId}
+            downloadError={downloadError}
             transcriptionLanguage={transcriptionLanguage}
             translateToEnglish={translateToEnglish}
             onDownloadModel={handleDownloadModel}

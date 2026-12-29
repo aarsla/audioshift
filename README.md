@@ -19,7 +19,8 @@ No accounts. No subscriptions. No cloud.
 
   | Model | Engine | Languages | Size |
   |-------|--------|-----------|------|
-  | Parakeet TDT 0.6B v3 | Parakeet | English | ~680 MB |
+  | Parakeet TDT 0.6B v3 | Parakeet | 25 European languages | ~660 MB |
+  | Parakeet Ultra 0.6B | Parakeet | 25 European languages | ~670 MB |
   | Whisper Large v3 Turbo (Q5) | Whisper | 100+ languages | ~574 MB |
   | Whisper Large v3 Turbo (Q8) | Whisper | 100+ languages | ~874 MB |
   | Whisper Medium (Q5) | Whisper | 100+ languages | ~539 MB |
@@ -94,11 +95,14 @@ Put the model files in that folder and rename them as shown. AudioShift only rec
 
 | Model ID | Download | Save as |
 |----------|----------|---------|
-| `parakeet-tdt-0.6b-v3` (all 5 files) | [encoder-model.int8.onnx](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/main/encoder-model.int8.onnx) (636 MB) | `encoder-model.onnx` |
-| | [decoder_joint-model.int8.onnx](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/main/decoder_joint-model.int8.onnx) (24 MB) | `decoder_joint-model.onnx` |
-| | [vocab.txt](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/main/vocab.txt) | `vocab.txt` |
-| | [config.json](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/main/config.json) | `config.json` |
-| | [nemo128.onnx](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/main/nemo128.onnx) | `nemo128.onnx` |
+| `parakeet-tdt-0.6b-v3` (all 5 files) | [encoder-model.int8.onnx](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/14bad591109f9512ad41f964d38c55b3c5d4a67e/encoder-model.int8.onnx) (636 MB) | `encoder-model.onnx` |
+| | [decoder_joint-model.int8.onnx](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/14bad591109f9512ad41f964d38c55b3c5d4a67e/decoder_joint-model.int8.onnx) (24 MB) | `decoder_joint-model.onnx` |
+| | [vocab.txt](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/14bad591109f9512ad41f964d38c55b3c5d4a67e/vocab.txt) | `vocab.txt` |
+| | [config.json](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/14bad591109f9512ad41f964d38c55b3c5d4a67e/config.json) | `config.json` |
+| | [nemo128.onnx](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/14bad591109f9512ad41f964d38c55b3c5d4a67e/nemo128.onnx) | `nemo128.onnx` |
+| `parakeet-ultra-0.6b` (all 3 files) | [encoder-model.int8.onnx](https://huggingface.co/Masterx/parakeet-tdt-0.6b-ultra-onnx/resolve/99b09f030a5a6efeaa13cf2cf54592100ce2c3f1/encoder-model.int8.onnx) (652 MB) | `encoder-model.onnx` |
+| | [decoder_joint-model.int8.onnx](https://huggingface.co/Masterx/parakeet-tdt-0.6b-ultra-onnx/resolve/99b09f030a5a6efeaa13cf2cf54592100ce2c3f1/decoder_joint-model.int8.onnx) (18 MB) | `decoder_joint-model.onnx` |
+| | [vocab.txt](https://huggingface.co/Masterx/parakeet-tdt-0.6b-ultra-onnx/resolve/99b09f030a5a6efeaa13cf2cf54592100ce2c3f1/vocab.txt) | `vocab.txt` |
 | `whisper-large-v3-turbo-q5_0` | [ggml-large-v3-turbo-q5_0.bin](https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin) (574 MB) | `model.bin` |
 | `whisper-large-v3-turbo-q8_0` | [ggml-large-v3-turbo-q8_0.bin](https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q8_0.bin) (874 MB) | `model.bin` |
 | `whisper-medium-q5_0` | [ggml-medium-q5_0.bin](https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-medium-q5_0.bin) (539 MB) | `model.bin` |
@@ -137,3 +141,5 @@ make run          # Build, reset, and open production .app
 ## License
 
 MIT
+
+The Parakeet models are downloaded separately and licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) by NVIDIA and [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) by Moondream, converted to ONNX by [istupakov](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx) and [Masterx](https://huggingface.co/Masterx/parakeet-tdt-0.6b-ultra-onnx).

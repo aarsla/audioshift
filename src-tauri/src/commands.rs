@@ -8,6 +8,22 @@ const DEFAULT_FILLER_WORDS: &[&str] = &[
     "hmm", "hm", "mm", "mmm", "erm", "urm", "ugh",
 ];
 
+fn set_status_and_emit(app: &tauri::AppHandle, app_state: &AppState, status: state::Status) {
+    app_state.set_status(status);
+    let _ = app.emit("status-changed", status.to_string());
+}
+
+struct StatusReset<'a> {
+    app: &'a tauri::AppHandle,
+    app_state: &'a AppState,
+}
+
+impl Drop for StatusReset<'_> {
+    fn drop(&mut self) {
+        set_status_and_emit(self.app, self.app_state, state::Status::Idle);
+    }
+}
+
 fn remove_filler_words(text: &str, fillers: &[String]) -> String {
     if fillers.is_empty() {
         return text.to_string();
@@ -99,10 +115,19 @@ pub async fn stop_recording(
     let (app_name, window_title) = frontmost::get_frontmost_app();
 
     escape_monitor::stop();
-    let samples = recorder::stop_recording(&state).map_err(|e| e.to_string())?;
+    let samples = match recorder::stop_recording(&state) {
+        Ok(samples) => samples,
+        Err(e) => {
+            set_status_and_emit(&app, &state, state::Status::Idle);
+            return Err(e.to_string());
+        }
+    };
 
-    state.set_status(state::Status::Transcribing);
-    let _ = app.emit("status-changed", "transcribing");
+    set_status_and_emit(&app, &state, state::Status::Transcribing);
+    let _reset_status = StatusReset {
+        app: &app,
+        app_state: &state,
+    };
 
     let store = app.store("settings.json").ok();
 
@@ -187,9 +212,6 @@ pub async fn stop_recording(
 
     // Emit result for listeners (e.g. onboarding test)
     let _ = app.emit("transcription-complete", &text);
-
-    state.set_status(state::Status::Idle);
-    let _ = app.emit("status-changed", "idle");
 
     Ok(text)
 }
@@ -482,6 +504,7 @@ pub struct ModelStatusEntry {
     description: String,
     size_label: String,
     ready: bool,
+    update_available: bool,
     disk_size: u64,
     path: String,
 }
@@ -495,8 +518,9 @@ pub fn get_all_models_status() -> Vec<ModelStatusEntry> {
             name: m.name.to_string(),
             engine: m.engine,
             description: m.description.to_string(),
-            size_label: model_registry::size_label(m.approx_bytes),
+            size_label: model_registry::size_label(m.total_bytes()),
             ready: model_registry::model_ready(m.id),
+            update_available: model_registry::model_update_available(m.id),
             disk_size: model_registry::model_disk_size(m.id),
             path: model_registry::model_dir(m.id).to_string_lossy().to_string(),
         })
@@ -505,7 +529,12 @@ pub fn get_all_models_status() -> Vec<ModelStatusEntry> {
 
 #[tauri::command]
 pub async fn download_model(app: tauri::AppHandle, model_id: String) -> Result<(), String> {
-    transcriber::ensure_model(&app, &model_id).await.map_err(|e| e.to_string())?;
+    transcriber::download_model(&app, &model_id).await.map_err(|e| format!("{:#}", e))?;
+
+    // Loading a model that is not in use would evict the one that is.
+    if get_live_model(app.clone()) != model_id {
+        return Ok(());
+    }
 
     // Preload into memory so first transcription (e.g. onboarding test) is instant
     let handle = app.clone();
@@ -738,4 +767,3 @@ pub fn set_filler_words(app: tauri::AppHandle, words: Vec<String>) -> Result<(),
 pub fn get_build_variant() -> String {
     "direct".to_string()
 }
-

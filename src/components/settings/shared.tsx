@@ -24,6 +24,7 @@ export interface ModelStatusEntry {
   description: string;
   sizeLabel: string;
   ready: boolean;
+  updateAvailable: boolean;
   diskSize: number;
   path: string;
 }
